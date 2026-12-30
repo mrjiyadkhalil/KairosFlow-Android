@@ -15,6 +15,18 @@ interface FocusLockNativeModule {
   openDndSettings?: () => Promise<boolean>;
   setDndEnabled?: (enabled: boolean) => Promise<boolean>;
   openSecuritySettings?: () => Promise<boolean>;
+  canDrawOverlays?: () => Promise<boolean>;
+  openOverlaySettings?: () => Promise<boolean>;
+  setKeepScreenOn?: (enabled: boolean) => Promise<boolean>;
+  showFloatingTimer?: (
+    endTimeMs: number,
+    labelText: string,
+    accentHex: string,
+    bgHex: string,
+    textHex: string,
+    hideSeconds: boolean
+  ) => Promise<boolean>;
+  hideFloatingTimer?: () => Promise<boolean>;
 }
 
 const nativeLock: FocusLockNativeModule | undefined =
@@ -24,21 +36,86 @@ export function getFocusLockNativeModule(): FocusLockNativeModule | undefined {
   return nativeLock;
 }
 
-/**
- * Enter true Android fullscreen focus:
- * 1. Locks screen to Landscape
- * 2. Hides Android Status Bar & Navigation Bar (Immersive Sticky)
- * 3. Silences notifications via Do Not Disturb (if user granted DND access)
- * 4. Starts Android Lock Task (Screen Pinning) when pinApp is true so user cannot switch apps
- */
-export async function enterFullscreenFocus(pinApp: boolean): Promise<void> {
+export async function lockPortraitOrientation(): Promise<void> {
   try {
     await ScreenOrientation.lockAsync(
-      ScreenOrientation.OrientationLock.LANDSCAPE
+      ScreenOrientation.OrientationLock.PORTRAIT_UP
     );
   } catch {
     // Ignore on unsupported devices
   }
+}
+
+export async function setFullscreenOrientation(
+  landscape: boolean
+): Promise<void> {
+  try {
+    await ScreenOrientation.lockAsync(
+      landscape
+        ? ScreenOrientation.OrientationLock.LANDSCAPE
+        : ScreenOrientation.OrientationLock.PORTRAIT_UP
+    );
+  } catch {
+    // Ignore on unsupported devices
+  }
+}
+
+export async function setNativeKeepScreenOn(enabled: boolean): Promise<void> {
+  try {
+    await nativeLock?.setKeepScreenOn?.(enabled);
+  } catch {
+    // Ignore
+  }
+}
+
+export async function showFloatingTimerOverlay(opts: {
+  endTimeMs: number;
+  label: string;
+  accentHex: string;
+  bgHex: string;
+  textHex: string;
+  hideSeconds: boolean;
+}): Promise<boolean> {
+  if (Platform.OS !== "android" || !nativeLock?.showFloatingTimer) {
+    return false;
+  }
+  try {
+    return await nativeLock.showFloatingTimer(
+      opts.endTimeMs,
+      opts.label,
+      opts.accentHex,
+      opts.bgHex,
+      opts.textHex,
+      opts.hideSeconds
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function hideFloatingTimerOverlay(): Promise<void> {
+  if (Platform.OS !== "android" || !nativeLock?.hideFloatingTimer) {
+    return;
+  }
+  try {
+    await nativeLock.hideFloatingTimer();
+  } catch {
+    // Ignore
+  }
+}
+
+/**
+ * Enter true Android fullscreen focus:
+ * 1. Keeps Portrait by default (user can toggle Landscape inside fullscreen)
+ * 2. Hides Android Status Bar & Navigation Bar (Immersive Sticky)
+ * 3. Silences notifications via Do Not Disturb (if user granted DND access)
+ * 4. Starts Android Lock Task (Screen Pinning) when pinApp is true
+ */
+export async function enterFullscreenFocus(
+  pinApp: boolean,
+  landscape = false
+): Promise<void> {
+  await setFullscreenOrientation(landscape);
 
   try {
     await nativeLock?.enterImmersive();
@@ -86,11 +163,5 @@ export async function exitFullscreenFocus(): Promise<void> {
     // Ignore
   }
 
-  try {
-    await ScreenOrientation.lockAsync(
-      ScreenOrientation.OrientationLock.PORTRAIT_UP
-    );
-  } catch {
-    // Ignore
-  }
+  await lockPortraitOrientation();
 }

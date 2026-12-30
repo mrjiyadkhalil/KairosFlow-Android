@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import {
+  Check,
   CheckCircle2,
   Cloud,
   Download,
@@ -22,6 +23,7 @@ import {
   Volume2,
 } from "lucide-react-native";
 import { useKairos, type SyncUserIdentity } from "../context/KairosContext";
+import { COLOR_PALETTES, normalizePaletteId } from "../constants/kairos";
 import {
   requestAppPermission,
   type PermissionsSnapshot,
@@ -344,7 +346,7 @@ export function SettingsScreen({
         </Pressable>
       </View>
 
-      {/* Appearance: Website Warm Charcoal Dark / Warm Paper Light */}
+      {/* Appearance: Dark/Light Mode + Website 6 Color Palettes */}
       <View
         style={[
           styles.panel,
@@ -354,12 +356,12 @@ export function SettingsScreen({
         <View style={styles.titleRow}>
           <Palette size={16} color={palette.accent} />
           <Text style={[styles.panelTitle, { color: palette.text }]}>
-            Appearance
+            Appearance &amp; Theme
           </Text>
         </View>
         <ToggleRow
           label="Dark Mode"
-          description="Warm Charcoal Dark (#121210) vs Warm Paper Light (#f6f3ec)"
+          description="Warm Charcoal Dark vs Warm Paper Light"
           value={settings.theme === "dark"}
           textColor={palette.text}
           mutedColor={palette.muted}
@@ -367,10 +369,62 @@ export function SettingsScreen({
           onValueChange={(dark) =>
             updateSettings({
               theme: dark ? "dark" : "light",
-              colorPalette: "warm-amber",
             })
           }
         />
+        <Text style={[styles.subSectionLabel, { color: palette.muted }]}>
+          Color Palette
+        </Text>
+        <View style={styles.paletteGrid}>
+          {COLOR_PALETTES.map((item) => {
+            const selected =
+              normalizePaletteId(settings.colorPalette) === item.id;
+            const tokens =
+              settings.theme === "light" ? item.light : item.dark;
+            return (
+              <Pressable
+                key={item.id}
+                onPress={() => updateSettings({ colorPalette: item.id })}
+                style={[
+                  styles.paletteChip,
+                  {
+                    backgroundColor: palette.card,
+                    borderColor: selected ? tokens.accent : palette.border,
+                  },
+                ]}
+              >
+                <View
+                  style={[
+                    styles.swatchOuter,
+                    {
+                      backgroundColor: tokens.bg,
+                      borderColor: tokens.border,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.swatchDot,
+                      { backgroundColor: tokens.accent },
+                    ]}
+                  />
+                </View>
+                <Text
+                  style={[
+                    styles.paletteName,
+                    { color: selected ? palette.text : palette.muted },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {item.name}
+                </Text>
+                {selected ? (
+                  <Check size={13} color={tokens.accent} strokeWidth={2.6} />
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
       {/* Timer Durations */}
@@ -450,8 +504,8 @@ export function SettingsScreen({
           </Text>
         </View>
         <ToggleRow
-          label="Auto Fullscreen Landscape on Focus"
-          description="Automatically rotate landscape & pin app when focus starts"
+          label="Auto Fullscreen on Focus"
+          description="Enter fullscreen focus when timer starts (portrait by default; rotate to landscape anytime)"
           value={settings.autoZenMode}
           textColor={palette.text}
           mutedColor={palette.muted}
@@ -460,6 +514,25 @@ export function SettingsScreen({
             updateSettings({ autoZenMode: v });
             if (v && (permissionsSnapshot?.missingCoreCount || 0) > 0) {
               onOpenPermissions();
+            }
+          }}
+        />
+        <ToggleRow
+          label="Always on Top (Floating Timer)"
+          description="Show a draggable mini timer over other apps when you leave during focus"
+          value={settings.alwaysOnTop}
+          textColor={palette.text}
+          mutedColor={palette.muted}
+          accentColor={palette.accent}
+          onValueChange={(v) => {
+            updateSettings({ alwaysOnTop: v });
+            if (v) {
+              const overlayDenied = permissionsSnapshot?.items.some(
+                (i) => i.id === "alwaysOnTop" && i.status === "denied"
+              );
+              if (overlayDenied) {
+                void requestAppPermission("alwaysOnTop");
+              }
             }
           }}
         />
@@ -662,19 +735,34 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   secondaryBtnText: { fontFamily: FONTS.semiBold, fontSize: 13 },
+  subSectionLabel: {
+    fontSize: 11.5,
+    fontFamily: FONTS.semiBold,
+    textTransform: "uppercase",
+    letterSpacing: 0.6,
+    marginBottom: -4,
+  },
   paletteGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   paletteChip: {
-    width: "31%",
+    width: "48.5%",
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 8,
     borderWidth: 1.5,
-    borderRadius: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 9,
+    borderRadius: 13,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
   },
-  swatchDot: { width: 12, height: 12, borderRadius: 6 },
-  paletteName: { fontSize: 11, fontFamily: FONTS.semiBold, flex: 1 },
+  swatchOuter: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  swatchDot: { width: 10, height: 10, borderRadius: 5 },
+  paletteName: { fontSize: 12, fontFamily: FONTS.semiBold, flex: 1 },
   permChips: {
     flexDirection: "row",
     flexWrap: "wrap",

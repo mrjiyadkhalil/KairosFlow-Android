@@ -12,6 +12,10 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import {
   enterFullscreenFocus,
   exitFullscreenFocus,
+  hideFloatingTimerOverlay,
+  lockPortraitOrientation,
+  setNativeKeepScreenOn,
+  showFloatingTimerOverlay,
 } from "../lib/focusLock";
 import {
   DEFAULT_SETTINGS,
@@ -135,6 +139,8 @@ interface KairosContextValue {
   emergencyPausesRemaining: number;
   zenMode: boolean;
   setZenMode: (val: boolean) => void;
+  zenLandscape: boolean;
+  toggleZenLandscape: () => void;
   strictEndModalOpen: boolean;
   setStrictEndModalOpen: (val: boolean) => void;
   strictPauseModalOpen: boolean;
@@ -208,6 +214,7 @@ export function KairosProvider({
   const [endTime, setEndTime] = useState<number | null>(null);
   const [ambientPlaying, setAmbientPlaying] = useState(false);
   const [zenMode, setZenMode] = useState(false);
+  const [zenLandscape, setZenLandscape] = useState(false);
   const [strictEndModalOpen, setStrictEndModalOpen] = useState(false);
   const [strictPauseModalOpen, setStrictPauseModalOpen] = useState(false);
   const [pendingAwayPrompt, setPendingAwayPrompt] =
@@ -525,7 +532,9 @@ export function KairosProvider({
       setEndTime(m.endTime);
       if (m.status !== "running") {
         setZenMode(false);
+        setZenLandscape(false);
         void exitFullscreenFocus();
+        void hideFloatingTimerOverlay();
       }
       persistTimer();
     },
@@ -660,15 +669,26 @@ export function KairosProvider({
     return () => clearInterval(interval);
   }, [timerStatus, endTime, finalizeTimerCompletion]);
 
-  // True Fullscreen + Auto Landscape + Android Screen Pinning (Lock Task)
+  // Ensure normal app starts in Portrait
+  useEffect(() => {
+    void lockPortraitOrientation();
+  }, []);
+
+  // True Fullscreen (Portrait by default; user can toggle Landscape) + Android Screen Pinning
   useEffect(() => {
     if (zenMode) {
       const shouldPin = timerStatus === "running" && timerMode === "work";
-      void enterFullscreenFocus(shouldPin);
+      void enterFullscreenFocus(shouldPin, zenLandscape);
     } else {
+      setZenLandscape(false);
       void exitFullscreenFocus();
     }
-  }, [zenMode, timerStatus, timerMode]);
+  }, [zenMode, zenLandscape, timerStatus, timerMode]);
+
+  const toggleZenLandscape = useCallback(() => {
+    triggerTapHaptic();
+    setZenLandscape((prev) => !prev);
+  }, []);
 
   // Block Android hardware Back button while locked in Fullscreen Focus
   useEffect(() => {
@@ -691,11 +711,14 @@ export function KairosProvider({
     const tag = "kairosflow-timer";
     if (timerStatus === "running" && settings.keepAwake) {
       activateKeepAwakeAsync(tag).catch(() => {});
+      void setNativeKeepScreenOn(true);
     } else {
       deactivateKeepAwake(tag).catch(() => {});
+      void setNativeKeepScreenOn(false);
     }
     return () => {
       deactivateKeepAwake(tag).catch(() => {});
+      void setNativeKeepScreenOn(false);
     };
   }, [timerStatus, settings.keepAwake]);
 
@@ -726,12 +749,31 @@ export function KairosProvider({
             setTimerStatus("paused");
             setTimeLeft(remaining);
             setEndTime(null);
+            void hideFloatingTimerOverlay();
             persistTimer();
           } else {
+            if (s.alwaysOnTop && m.endTime) {
+              const activePalette = resolvePalette(s.colorPalette, s.theme);
+              const modeLabel =
+                m.mode === "short"
+                  ? "Short Break"
+                  : m.mode === "long"
+                    ? "Long Break"
+                    : "Focus";
+              void showFloatingTimerOverlay({
+                endTimeMs: m.endTime,
+                label: modeLabel,
+                accentHex: activePalette.accent,
+                bgHex: activePalette.panel,
+                textHex: activePalette.text,
+                hideSeconds: s.hideSeconds,
+              });
+            }
             persistTimer();
           }
         }
       } else if (nextState === "active") {
+        void hideFloatingTimerOverlay();
         if (m.awayStartedAt) {
           const durationSec = Math.max(
             1,
@@ -970,7 +1012,9 @@ export function KairosProvider({
       setTimeLeft(remaining);
       setEndTime(null);
       setZenMode(false);
+      setZenLandscape(false);
       void exitFullscreenFocus();
+      void hideFloatingTimerOverlay();
       persistTimer();
     },
     [ambientPlaying, persistTimer]
@@ -1052,6 +1096,8 @@ export function KairosProvider({
     setEndTime(null);
     setEmergencyPausesUsed(0);
     setZenMode(false);
+    setZenLandscape(false);
+    void hideFloatingTimerOverlay();
     persistTimer();
   }, [ambientPlaying, persistTimer, queueCloudSync]);
 
@@ -1442,6 +1488,8 @@ export function KairosProvider({
     emergencyPausesRemaining,
     zenMode,
     setZenMode,
+    zenLandscape,
+    toggleZenLandscape,
     strictEndModalOpen,
     setStrictEndModalOpen,
     strictPauseModalOpen,

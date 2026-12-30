@@ -2,11 +2,16 @@ export type TimerMode = "work" | "short" | "long";
 export type TimerStatus = "idle" | "running" | "paused";
 export type TreeTypeId = "oak" | "sakura" | "pine" | "maple" | "bonsai";
 export type ColorPaletteId =
+  | "amber"
+  | "sage"
+  | "nordic"
+  | "lavender"
+  | "espresso"
+  | "mono"
   | "warm-amber"
   | "forest-sage"
   | "nordic-blue"
   | "soft-lavender"
-  | "espresso"
   | "monochrome-ink";
 export type SessionStatus =
   | "completed"
@@ -114,6 +119,7 @@ export interface Settings {
   autoZenMode: boolean;
   hideSeconds: boolean;
   keepAwake: boolean;
+  alwaysOnTop: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -143,6 +149,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoZenMode: true,
   hideSeconds: false,
   keepAwake: true,
+  alwaysOnTop: true,
 };
 
 /**

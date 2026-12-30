@@ -26,6 +26,7 @@ import {
   LogIn,
   Maximize2,
   Moon,
+  Palette,
   Settings as SettingsIcon,
   ShieldAlert,
   Sun,
@@ -47,6 +48,7 @@ import { AwayReturnModal } from "./src/components/AwayReturnModal";
 import { PermissionsModal } from "./src/components/PermissionsModal";
 import { StrictEndModal } from "./src/components/StrictEndModal";
 import { StrictPauseModal } from "./src/components/StrictPauseModal";
+import { ThemeSwitcherModal } from "./src/components/ThemeSwitcherModal";
 import {
   getPermissionsSnapshot,
   hasSeenPermissionsPrompt,
@@ -86,6 +88,7 @@ function KairosShell({
   const [activeTab, setActiveTab] = useState<TabId>("timer");
   const [authModalVisible, setAuthModalVisible] = useState(false);
   const [permissionsModalVisible, setPermissionsModalVisible] = useState(false);
+  const [themeModalVisible, setThemeModalVisible] = useState(false);
   const [permissionsSnapshot, setPermissionsSnapshot] =
     useState<PermissionsSnapshot | null>(null);
   const [authToast, setAuthToast] = useState<string | null>(null);
@@ -243,6 +246,20 @@ function KairosShell({
                 <Maximize2 size={16} color={palette.muted} />
               </Pressable>
             ) : null}
+
+            <Pressable
+              onPress={() => setThemeModalVisible(true)}
+              style={[
+                styles.iconBtn,
+                {
+                  backgroundColor: palette.panel,
+                  borderColor: palette.border,
+                },
+              ]}
+              accessibilityLabel="Switch color palette"
+            >
+              <Palette size={16} color={palette.accent} />
+            </Pressable>
 
             <Pressable
               onPress={() =>
@@ -406,6 +423,11 @@ function KairosShell({
         visible={permissionsModalVisible}
         onClose={() => setPermissionsModalVisible(false)}
         onSnapshotChange={setPermissionsSnapshot}
+      />
+
+      <ThemeSwitcherModal
+        visible={themeModalVisible}
+        onClose={() => setThemeModalVisible(false)}
       />
 
       <AwayReturnModal

@@ -8,6 +8,7 @@ export type PermissionId =
   | "notifications"
   | "exactAlarms"
   | "batteryOptimization"
+  | "alwaysOnTop"
   | "dndAccess";
 
 export type PermissionState = "granted" | "denied" | "unavailable";
@@ -89,6 +90,20 @@ export async function getPermissionsSnapshot(): Promise<PermissionsSnapshot> {
     }
   }
 
+  let overlayStatus: PermissionState = "granted";
+  if (isAndroid) {
+    if (nativeLock?.canDrawOverlays) {
+      try {
+        const ok = await nativeLock.canDrawOverlays();
+        overlayStatus = ok ? "granted" : "denied";
+      } catch {
+        overlayStatus = "unavailable";
+      }
+    } else {
+      overlayStatus = "unavailable";
+    }
+  }
+
   let dndStatus: PermissionState = "granted";
   if (isAndroid) {
     if (nativeLock?.hasDndAccess) {
@@ -133,6 +148,15 @@ export async function getPermissionsSnapshot(): Promise<PermissionsSnapshot> {
             featureUnlocked: "Unlocks Reliable Background Focus",
             required: true,
             status: batteryStatus,
+          },
+          {
+            id: "alwaysOnTop" as const,
+            title: "Always on Top",
+            description:
+              "Display a draggable floating focus timer over other apps when you switch away.",
+            featureUnlocked: "Unlocks Always-on-Top Floating Timer",
+            required: true,
+            status: overlayStatus,
           },
           {
             id: "dndAccess" as const,
@@ -197,6 +221,14 @@ export async function requestAppPermission(
   if (id === "batteryOptimization") {
     if (nativeLock?.requestIgnoreBatteryOptimizations) {
       return nativeLock.requestIgnoreBatteryOptimizations();
+    }
+    await Linking.openSettings();
+    return false;
+  }
+
+  if (id === "alwaysOnTop") {
+    if (nativeLock?.openOverlaySettings) {
+      return nativeLock.openOverlaySettings();
     }
     await Linking.openSettings();
     return false;

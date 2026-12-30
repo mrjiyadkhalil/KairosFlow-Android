@@ -17,6 +17,7 @@ import {
   BellOff,
   CheckCircle2,
   ExternalLink,
+  Layers,
   Lock,
   RefreshCw,
   ShieldCheck,
@@ -48,6 +49,8 @@ function renderPermissionIcon(id: PermissionId, color: string) {
       return <AlarmClock size={18} color={color} />;
     case "batteryOptimization":
       return <BatteryCharging size={18} color={color} />;
+    case "alwaysOnTop":
+      return <Layers size={18} color={color} />;
     case "dndAccess":
       return <BellOff size={18} color={color} />;
   }

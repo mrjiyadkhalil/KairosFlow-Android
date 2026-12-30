@@ -5,6 +5,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from "react-native-svg";
@@ -21,6 +22,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  RotateCw,
   Shield,
   SkipForward,
   Target,
@@ -97,6 +99,8 @@ export function TimerScreen() {
     emergencyPausesRemaining,
     zenMode,
     setZenMode,
+    zenLandscape,
+    toggleZenLandscape,
     startTimer,
     pauseTimer,
     resetTimer,
@@ -109,6 +113,8 @@ export function TimerScreen() {
   } = useKairos();
 
   const [intentionExpanded, setIntentionExpanded] = useState(false);
+  const { width, height } = useWindowDimensions();
+  const isLandscapeLayout = width > height;
 
   const modePalette = getModePalette(timerMode);
   const activeAccent =
@@ -126,12 +132,21 @@ export function TimerScreen() {
     (t) => t.id === (intention.taskId || activeTaskId)
   );
 
-  // True Landscape Fullscreen Lock Mode (Immersive + Pinned to KairosFlow)
+  // True Fullscreen Focus Mode (Portrait by default; user can rotate to Landscape)
   if (zenMode) {
     const lockedRunning = timerStatus === "running" && timerMode === "work";
     return (
-      <View style={[styles.zenContainer, { backgroundColor: themePalette.bg }]}>
-        {/* Top bar in landscape fullscreen */}
+      <View
+        style={[
+          styles.zenContainer,
+          {
+            backgroundColor: themePalette.bg,
+            paddingHorizontal: isLandscapeLayout ? 28 : 20,
+            paddingVertical: isLandscapeLayout ? 18 : 34,
+          },
+        ]}
+      >
+        {/* Top bar in fullscreen focus */}
         <View style={styles.zenTopBar}>
           <View
             style={[
@@ -143,37 +158,76 @@ export function TimerScreen() {
             ]}
           >
             <Lock size={12} color={activeAccent} />
-            <Text style={[styles.zenStatusText, { color: themePalette.muted }]}>
+            <Text
+              style={[styles.zenStatusText, { color: themePalette.muted }]}
+              numberOfLines={1}
+            >
               {lockedRunning
                 ? settings.strictMode
-                  ? `Strict Focus Locked · ${emergencyPausesRemaining} pauses left`
-                  : "Focus Locked · Pause or End to switch apps"
+                  ? `Strict · ${emergencyPausesRemaining} pauses left`
+                  : "Focus Active"
                 : modePalette.label}
             </Text>
           </View>
 
-          {!lockedRunning ? (
+          <View style={styles.zenTopActions}>
             <Pressable
               style={[
                 styles.exitZenBtn,
                 {
                   backgroundColor: themePalette.panel,
-                  borderColor: themePalette.border,
+                  borderColor: zenLandscape
+                    ? activeAccent
+                    : themePalette.border,
                 },
               ]}
-              onPress={() => setZenMode(false)}
+              onPress={toggleZenLandscape}
+              accessibilityLabel={
+                zenLandscape ? "Switch to Portrait" : "Switch to Landscape"
+              }
             >
-              <Minimize2 size={14} color={themePalette.muted} />
-              <Text style={[styles.exitZenText, { color: themePalette.muted }]}>
-                Exit Fullscreen
+              <RotateCw size={14} color={activeAccent} />
+              <Text
+                style={[styles.exitZenText, { color: themePalette.text }]}
+              >
+                {zenLandscape ? "Portrait" : "Landscape"}
               </Text>
             </Pressable>
-          ) : null}
+
+            {!lockedRunning ? (
+              <Pressable
+                style={[
+                  styles.exitZenBtn,
+                  {
+                    backgroundColor: themePalette.panel,
+                    borderColor: themePalette.border,
+                  },
+                ]}
+                onPress={() => setZenMode(false)}
+              >
+                <Minimize2 size={14} color={themePalette.muted} />
+                <Text
+                  style={[styles.exitZenText, { color: themePalette.muted }]}
+                >
+                  Exit
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
 
-        {/* Centered Landscape Timer */}
+        {/* Centered Fullscreen Timer */}
         <View style={styles.zenCenter}>
-          <Text style={[styles.zenDigits, { color: themePalette.text }]}>
+          <Text
+            style={[
+              styles.zenDigits,
+              {
+                color: themePalette.text,
+                fontSize: isLandscapeLayout ? 104 : 78,
+                lineHeight: isLandscapeLayout ? 112 : 86,
+              },
+            ]}
+          >
             {formatTime(timeLeft, settings.hideSeconds)}
           </Text>
 
@@ -780,6 +834,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 10,
+  },
+  zenTopActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   zenStatusPill: {
     flexDirection: "row",
@@ -789,6 +849,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 999,
     borderWidth: 1,
+    flexShrink: 1,
   },
   zenStatusText: { fontSize: 12, fontFamily: FONTS.medium },
   exitZenBtn: {
