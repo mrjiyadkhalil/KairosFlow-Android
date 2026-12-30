@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -8,8 +8,22 @@ import {
   View,
 } from "react-native";
 import Svg, { Rect, Text as SvgText } from "react-native-svg";
+import {
+  Award,
+  BookOpen,
+  Calendar,
+  Clock,
+  Flame,
+  Plus,
+  Search,
+  Shield,
+  Target,
+  Trash2,
+  Trophy,
+} from "lucide-react-native";
 import { useKairos } from "../context/KairosContext";
 import { getLocalDateString } from "../lib/sessionData";
+import { FONTS } from "../theme/typography";
 
 function formatHoursMinutes(mins: number): string {
   const safe = Math.max(0, Math.round(mins));
@@ -26,6 +40,8 @@ function formatSecs(secs: number): string {
   return s === 0 ? `${m}m` : `${m}m ${s}s`;
 }
 
+type StatusFilter = "all" | "completed" | "manual" | "abandoned";
+
 export function StatsScreen() {
   const {
     palette,
@@ -34,12 +50,16 @@ export function StatsScreen() {
     weeklySummary,
     achievements,
     honestStats,
+    subjectBreakdown,
     sessions,
     addManualLog,
+    deleteSession,
   } = useKairos();
 
   const [manualMinutes, setManualMinutes] = useState("25");
   const [manualNote, setManualNote] = useState("");
+  const [historySearch, setHistorySearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
   const maxBarMinutes = Math.max(
     dailyGoal.targetMinutes,
@@ -53,6 +73,16 @@ export function StatsScreen() {
     addManualLog(getLocalDateString(new Date()), mins, manualNote);
     setManualNote("");
   };
+
+  const filteredSessions = useMemo(() => {
+    const q = historySearch.trim().toLowerCase();
+    return sessions.filter((s) => {
+      if (statusFilter !== "all" && s.status !== statusFilter) return false;
+      if (!q) return true;
+      const hay = `${s.subject || ""} ${s.chapter || ""} ${s.taskTitle || ""} ${s.category || ""}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [sessions, historySearch, statusFilter]);
 
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
 
@@ -70,6 +100,7 @@ export function StatsScreen() {
             { backgroundColor: palette.panel, borderColor: palette.border },
           ]}
         >
+          <Clock size={16} color={palette.muted} />
           <Text style={[styles.statValue, { color: palette.text }]}>
             {formatHoursMinutes(dailyGoal.todayMinutes)}
           </Text>
@@ -81,6 +112,7 @@ export function StatsScreen() {
             { backgroundColor: palette.panel, borderColor: palette.border },
           ]}
         >
+          <Flame size={16} color={palette.accent} />
           <Text style={[styles.statValue, { color: palette.accent }]}>
             {streaks.currentStreak}d
           </Text>
@@ -92,6 +124,7 @@ export function StatsScreen() {
             { backgroundColor: palette.panel, borderColor: palette.border },
           ]}
         >
+          <Calendar size={16} color="#7ea386" />
           <Text style={[styles.statValue, { color: "#7ea386" }]}>
             {formatHoursMinutes(weeklySummary.totalWeeklyMinutes)}
           </Text>
@@ -101,7 +134,7 @@ export function StatsScreen() {
         </View>
       </View>
 
-      {/* Honest Focus Purity Card (Web + Windows Feature) */}
+      {/* Honest Focus Purity Card */}
       <View
         style={[
           styles.panel,
@@ -109,9 +142,12 @@ export function StatsScreen() {
         ]}
       >
         <View style={styles.panelHeader}>
-          <Text style={[styles.panelTitle, { color: palette.text }]}>
-            🛡 Honest Focus Purity
-          </Text>
+          <View style={styles.titleRow}>
+            <Shield size={16} color={palette.accent} />
+            <Text style={[styles.panelTitle, { color: palette.text }]}>
+              Honest Focus Purity
+            </Text>
+          </View>
           <Text style={[styles.panelAccent, { color: palette.accent }]}>
             {honestStats.purityPercent !== null
               ? `${honestStats.purityPercent}%`
@@ -121,7 +157,7 @@ export function StatsScreen() {
         <View style={styles.purityRow}>
           <View style={[styles.purityChip, { backgroundColor: palette.card }]}>
             <Text style={[styles.purityLabel, { color: palette.muted }]}>
-              Necessary Away
+              Necessary
             </Text>
             <Text style={[styles.purityVal, { color: "#7ea386" }]}>
               {formatSecs(honestStats.necessarySeconds)}
@@ -129,7 +165,7 @@ export function StatsScreen() {
           </View>
           <View style={[styles.purityChip, { backgroundColor: palette.card }]}>
             <Text style={[styles.purityLabel, { color: palette.muted }]}>
-              Unnecessary Away
+              Unnecessary
             </Text>
             <Text style={[styles.purityVal, { color: "#fca5a5" }]}>
               {formatSecs(honestStats.unnecessarySeconds)}
@@ -137,7 +173,7 @@ export function StatsScreen() {
           </View>
           <View style={[styles.purityChip, { backgroundColor: palette.card }]}>
             <Text style={[styles.purityLabel, { color: palette.muted }]}>
-              Interruptions
+              Leaves
             </Text>
             <Text style={[styles.purityVal, { color: palette.text }]}>
               {honestStats.distractionCount}
@@ -154,9 +190,12 @@ export function StatsScreen() {
         ]}
       >
         <View style={styles.panelHeader}>
-          <Text style={[styles.panelTitle, { color: palette.text }]}>
-            Daily Focus Goal
-          </Text>
+          <View style={styles.titleRow}>
+            <Target size={16} color={palette.accent} />
+            <Text style={[styles.panelTitle, { color: palette.text }]}>
+              Daily Focus Goal
+            </Text>
+          </View>
           <Text style={[styles.panelAccent, { color: palette.accent }]}>
             {dailyGoal.progressPercent}%
           </Text>
@@ -209,11 +248,7 @@ export function StatsScreen() {
                 Math.round((day.minutes / maxBarMinutes) * maxBarH)
               );
               const y = 124 - barH;
-              const fill = day.goalMet
-                ? "#7ea386"
-                : day.isToday
-                  ? palette.accent
-                  : palette.accent;
+              const fill = day.goalMet ? "#7ea386" : palette.accent;
 
               return (
                 <React.Fragment key={day.date}>
@@ -263,6 +298,55 @@ export function StatsScreen() {
         </View>
       </View>
 
+      {/* Subject Breakdown Analytics (Web/Windows parity) */}
+      <View
+        style={[
+          styles.panel,
+          { backgroundColor: palette.panel, borderColor: palette.border },
+        ]}
+      >
+        <View style={styles.titleRow}>
+          <BookOpen size={16} color={palette.accent} />
+          <Text style={[styles.panelTitle, { color: palette.text }]}>
+            Subject Breakdown
+          </Text>
+        </View>
+        {subjectBreakdown.length === 0 ? (
+          <Text style={[styles.panelSubtext, { color: palette.muted }]}>
+            Add a subject in Session Intention to track time per subject.
+          </Text>
+        ) : (
+          <View style={{ gap: 10 }}>
+            {subjectBreakdown.map((item) => (
+              <View key={item.subject} style={{ gap: 5 }}>
+                <View style={styles.panelHeader}>
+                  <Text
+                    style={[styles.subjectName, { color: palette.text }]}
+                    numberOfLines={1}
+                  >
+                    {item.subject}
+                  </Text>
+                  <Text style={[styles.panelSubtext, { color: palette.muted }]}>
+                    {formatHoursMinutes(item.minutes)} · {item.percent}%
+                  </Text>
+                </View>
+                <View style={styles.progressTrack}>
+                  <View
+                    style={[
+                      styles.progressFill,
+                      {
+                        width: `${Math.max(4, item.percent)}%`,
+                        backgroundColor: palette.accent,
+                      },
+                    ]}
+                  />
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+
       {/* Manual Focus Log */}
       <View
         style={[
@@ -278,7 +362,7 @@ export function StatsScreen() {
             style={[
               styles.input,
               {
-                width: 78,
+                width: 72,
                 textAlign: "center",
                 backgroundColor: palette.inputBg,
                 borderColor: palette.border,
@@ -303,15 +387,16 @@ export function StatsScreen() {
             ]}
             value={manualNote}
             onChangeText={setManualNote}
-            placeholder="Subject or note (optional)"
+            placeholder="Subject or note"
             placeholderTextColor={palette.muted}
           />
           <Pressable
             style={[styles.addBtn, { backgroundColor: palette.accent }]}
             onPress={handleManualAdd}
           >
+            <Plus size={15} color={palette.accentText} />
             <Text style={[styles.addBtnText, { color: palette.accentText }]}>
-              + Log
+              Log
             </Text>
           </Pressable>
         </View>
@@ -325,9 +410,12 @@ export function StatsScreen() {
         ]}
       >
         <View style={styles.panelHeader}>
-          <Text style={[styles.panelTitle, { color: palette.text }]}>
-            Achievements
-          </Text>
+          <View style={styles.titleRow}>
+            <Trophy size={16} color={palette.accent} />
+            <Text style={[styles.panelTitle, { color: palette.text }]}>
+              Achievements
+            </Text>
+          </View>
           <Text style={[styles.panelAccent, { color: palette.accent }]}>
             {unlockedCount}/{achievements.length}
           </Text>
@@ -342,10 +430,13 @@ export function StatsScreen() {
                   backgroundColor: palette.card,
                   borderColor: a.unlocked ? palette.accent : palette.border,
                 },
-                !a.unlocked && { opacity: 0.48 },
+                !a.unlocked && { opacity: 0.45 },
               ]}
             >
-              <Text style={styles.badgeIcon}>{a.icon}</Text>
+              <Award
+                size={20}
+                color={a.unlocked ? palette.accent : palette.muted}
+              />
               <Text
                 style={[styles.badgeTitle, { color: palette.text }]}
                 numberOfLines={1}
@@ -360,7 +451,7 @@ export function StatsScreen() {
         </View>
       </View>
 
-      {/* Recent Sessions */}
+      {/* Session History with Search & Status Filters */}
       <View
         style={[
           styles.panel,
@@ -368,14 +459,67 @@ export function StatsScreen() {
         ]}
       >
         <Text style={[styles.panelTitle, { color: palette.text }]}>
-          Recent Sessions
+          Session History ({filteredSessions.length})
         </Text>
-        {sessions.length === 0 ? (
-          <Text style={[styles.emptyText, { color: palette.muted }]}>
-            No sessions recorded yet. Complete your first Pomodoro!
+
+        <View
+          style={[
+            styles.searchBox,
+            { backgroundColor: palette.inputBg, borderColor: palette.border },
+          ]}
+        >
+          <Search size={15} color={palette.muted} />
+          <TextInput
+            style={[styles.searchInput, { color: palette.text }]}
+            placeholder="Search by subject, chapter, or task..."
+            placeholderTextColor={palette.muted}
+            value={historySearch}
+            onChangeText={setHistorySearch}
+          />
+        </View>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterRow}
+        >
+          {(["all", "completed", "manual", "abandoned"] as StatusFilter[]).map(
+            (st) => {
+              const selected = statusFilter === st;
+              return (
+                <Pressable
+                  key={st}
+                  onPress={() => setStatusFilter(st)}
+                  style={[
+                    styles.filterPill,
+                    {
+                      backgroundColor: selected
+                        ? palette.accentSoft
+                        : palette.card,
+                      borderColor: selected ? palette.accent : palette.border,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.filterText,
+                      { color: selected ? palette.accent : palette.muted },
+                    ]}
+                  >
+                    {st.charAt(0).toUpperCase() + st.slice(1)}
+                  </Text>
+                </Pressable>
+              );
+            }
+          )}
+        </ScrollView>
+
+        {filteredSessions.length === 0 ? (
+          <Text style={[styles.panelSubtext, { color: palette.muted }]}>
+            No matching sessions found.
           </Text>
         ) : (
-          sessions.slice(0, 12).map((s) => (
+          filteredSessions.slice(0, 15).map((s) => (
             <View
               key={s.id}
               style={[styles.sessionRow, { borderTopColor: palette.border }]}
@@ -386,6 +530,7 @@ export function StatsScreen() {
                   numberOfLines={1}
                 >
                   {s.subject || s.taskTitle || s.category || "Focus Session"}
+                  {s.chapter ? ` · ${s.chapter}` : ""}
                 </Text>
                 <Text style={[styles.sessionMeta, { color: palette.muted }]}>
                   {s.startedAt
@@ -398,12 +543,18 @@ export function StatsScreen() {
                     : "Recorded"}
                   {" · "}
                   {s.status}
-                  {s.strictMode ? " · 🛡 Strict" : ""}
+                  {s.strictMode ? " · Strict" : ""}
                 </Text>
               </View>
               <Text style={[styles.sessionDuration, { color: palette.accent }]}>
                 {s.durationMinutes}m
               </Text>
+              <Pressable
+                style={styles.trashBtn}
+                onPress={() => deleteSession(s.id)}
+              >
+                <Trash2 size={14} color={palette.muted} />
+              </Pressable>
             </View>
           ))
         )}
@@ -425,41 +576,29 @@ const styles = StyleSheet.create({
     flex: 1,
     borderWidth: 1,
     borderRadius: 16,
-    paddingVertical: 15,
+    paddingVertical: 14,
     alignItems: "center",
+    gap: 4,
   },
-  statValue: { fontSize: 19, fontWeight: "700" },
-  statLabel: {
-    marginTop: 4,
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 0.8,
-  },
-  panel: {
-    borderWidth: 1,
-    borderRadius: 20,
-    padding: 16,
-    gap: 12,
-  },
+  statValue: { fontSize: 19, fontFamily: FONTS.bold },
+  statLabel: { fontSize: 10, fontFamily: FONTS.bold, letterSpacing: 0.8 },
+  panel: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 12 },
   panelHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-  panelTitle: { fontSize: 15, fontWeight: "700" },
-  panelAccent: { fontSize: 14, fontWeight: "700" },
-  panelSubtext: { fontSize: 12 },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 7 },
+  panelTitle: { fontSize: 15, fontFamily: FONTS.bold },
+  panelAccent: { fontSize: 14, fontFamily: FONTS.bold },
+  panelSubtext: { fontSize: 12, fontFamily: FONTS.regular },
+  subjectName: { fontSize: 13, fontFamily: FONTS.semiBold, flex: 1 },
   purityRow: { flexDirection: "row", gap: 8 },
-  purityChip: {
-    flex: 1,
-    borderRadius: 12,
-    padding: 10,
-    alignItems: "center",
-  },
-  purityLabel: { fontSize: 10, fontWeight: "600", textAlign: "center" },
-  purityVal: { fontSize: 14, fontWeight: "700", marginTop: 4 },
+  purityChip: { flex: 1, borderRadius: 12, padding: 10, alignItems: "center" },
+  purityLabel: { fontSize: 10, fontFamily: FONTS.semiBold },
+  purityVal: { fontSize: 14, fontFamily: FONTS.bold, marginTop: 4 },
   progressTrack: {
-    height: 8,
+    height: 7,
     borderRadius: 4,
     backgroundColor: "rgba(152, 147, 138, 0.16)",
     overflow: "hidden",
@@ -473,13 +612,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 14,
+    fontFamily: FONTS.medium,
   },
   addBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 11,
   },
-  addBtnText: { fontWeight: "700", fontSize: 13 },
+  addBtnText: { fontFamily: FONTS.bold, fontSize: 13 },
   badgesGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   badgeCard: {
     width: "31%",
@@ -487,24 +630,41 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 10,
     alignItems: "center",
+    gap: 4,
   },
-  badgeIcon: { fontSize: 22 },
-  badgeTitle: {
-    marginTop: 4,
-    fontSize: 11,
-    fontWeight: "700",
-    textAlign: "center",
+  badgeTitle: { fontSize: 11, fontFamily: FONTS.bold, textAlign: "center" },
+  badgePct: { fontSize: 10, fontFamily: FONTS.medium },
+  searchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
   },
-  badgePct: { marginTop: 2, fontSize: 10 },
-  emptyText: { fontSize: 13 },
+  searchInput: {
+    flex: 1,
+    paddingVertical: 9,
+    fontSize: 13,
+    fontFamily: FONTS.medium,
+  },
+  filterRow: { gap: 8 },
+  filterPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  filterText: { fontSize: 12, fontFamily: FONTS.semiBold },
   sessionRow: {
     flexDirection: "row",
     alignItems: "center",
     paddingVertical: 10,
     borderTopWidth: 1,
-    gap: 12,
+    gap: 10,
   },
-  sessionTitle: { fontSize: 14, fontWeight: "600" },
-  sessionMeta: { fontSize: 11, marginTop: 2 },
-  sessionDuration: { fontSize: 14, fontWeight: "700" },
+  sessionTitle: { fontSize: 13, fontFamily: FONTS.semiBold },
+  sessionMeta: { fontSize: 11, marginTop: 2, fontFamily: FONTS.regular },
+  sessionDuration: { fontSize: 13, fontFamily: FONTS.bold },
+  trashBtn: { padding: 4 },
 });

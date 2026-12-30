@@ -3,7 +3,7 @@
     "name": "KairosFlow",
     "slug": "kairosflow",
     "scheme": "kairosflow",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -19,7 +19,7 @@
     },
     "android": {
       "package": "me.mrjiyadkhalil.kairosflow",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#121210",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -51,7 +51,8 @@
       "./plugins/withAndroidSizeOptimization",
       "expo-secure-store",
       "expo-audio",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-font"
     ]
   }
 }

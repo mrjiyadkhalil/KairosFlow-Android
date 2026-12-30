@@ -3,6 +3,26 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { ClerkProvider, useUser } from "@clerk/clerk-expo";
+import {
+  useFonts,
+  Outfit_400Regular,
+  Outfit_500Medium,
+  Outfit_600SemiBold,
+  Outfit_700Bold,
+  Outfit_800ExtraBold,
+} from "@expo-google-fonts/outfit";
+import {
+  BarChart3,
+  CheckSquare,
+  LogIn,
+  Maximize2,
+  Moon,
+  Settings as SettingsIcon,
+  Sun,
+  Timer as TimerIcon,
+  Trees,
+} from "lucide-react-native";
+import Svg, { Circle, Path } from "react-native-svg";
 import { clerkTokenCache } from "./src/lib/clerkTokenCache";
 import {
   KairosProvider,
@@ -17,19 +37,27 @@ import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { ClerkAuthModal } from "./src/components/AuthModal";
 import { AwayReturnModal } from "./src/components/AwayReturnModal";
 import { StrictEndModal } from "./src/components/StrictEndModal";
+import { FONTS } from "./src/theme/typography";
 
 type TabId = "timer" | "forest" | "stats" | "tasks" | "settings";
 
-const TABS: { id: TabId; label: string; icon: string }[] = [
-  { id: "timer", label: "Timer", icon: "⏱" },
-  { id: "forest", label: "Forest", icon: "🌲" },
-  { id: "stats", label: "Stats", icon: "📊" },
-  { id: "tasks", label: "Tasks", icon: "✓" },
-  { id: "settings", label: "Settings", icon: "⚙" },
-];
-
 const CLERK_PUBLISHABLE_KEY =
   process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY || "";
+
+function KairosLogoMark({ color }: { color: string }) {
+  return (
+    <Svg width={22} height={22} viewBox="0 0 24 24" fill="none">
+      <Circle cx="12" cy="12" r="9.5" stroke={color} strokeWidth={2} />
+      <Path
+        d="M12 7V12L15.5 14"
+        stroke={color}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
 
 function KairosShell({
   syncUser,
@@ -57,6 +85,30 @@ function KairosShell({
     resolveAwayPrompt,
   } = useKairos();
 
+  const renderTabIcon = (id: TabId, color: string) => {
+    const size = 20;
+    switch (id) {
+      case "timer":
+        return <TimerIcon size={size} color={color} strokeWidth={2.1} />;
+      case "forest":
+        return <Trees size={size} color={color} strokeWidth={2.1} />;
+      case "stats":
+        return <BarChart3 size={size} color={color} strokeWidth={2.1} />;
+      case "tasks":
+        return <CheckSquare size={size} color={color} strokeWidth={2.1} />;
+      case "settings":
+        return <SettingsIcon size={size} color={color} strokeWidth={2.1} />;
+    }
+  };
+
+  const tabs: { id: TabId; label: string }[] = [
+    { id: "timer", label: "Timer" },
+    { id: "forest", label: "Forest" },
+    { id: "stats", label: "Analytics" },
+    { id: "tasks", label: "Tasks" },
+    { id: "settings", label: "Settings" },
+  ];
+
   return (
     <SafeAreaView
       style={[styles.safe, { backgroundColor: palette.bg }]}
@@ -68,9 +120,7 @@ function KairosShell({
       {!zenMode ? (
         <View style={[styles.header, { borderBottomColor: palette.border }]}>
           <View style={styles.brandRow}>
-            <View
-              style={[styles.brandDot, { backgroundColor: palette.accent }]}
-            />
+            <KairosLogoMark color={palette.accent} />
             <Text style={[styles.brandTitle, { color: palette.text }]}>
               Kairos
               <Text style={[styles.brandLight, { color: palette.muted }]}>
@@ -90,10 +140,9 @@ function KairosShell({
                     borderColor: palette.border,
                   },
                 ]}
+                accessibilityLabel="Enter Zen Mode"
               >
-                <Text style={[styles.iconBtnText, { color: palette.muted }]}>
-                  ⛶
-                </Text>
+                <Maximize2 size={16} color={palette.muted} />
               </Pressable>
             ) : null}
 
@@ -110,13 +159,15 @@ function KairosShell({
                   borderColor: palette.border,
                 },
               ]}
+              accessibilityLabel="Toggle theme"
             >
-              <Text style={styles.iconBtnText}>
-                {settings.theme === "dark" ? "☀" : "🌙"}
-              </Text>
+              {settings.theme === "dark" ? (
+                <Sun size={16} color={palette.accent} />
+              ) : (
+                <Moon size={16} color={palette.text} />
+              )}
             </Pressable>
 
-            {/* Sign In / Profile Avatar Button */}
             {clerkEnabled ? (
               <Pressable
                 onPress={() => setAuthModalVisible(true)}
@@ -130,18 +181,25 @@ function KairosShell({
                   },
                 ]}
               >
-                <Text
-                  style={[
-                    styles.authBtnText,
-                    {
-                      color: syncUser ? palette.accent : palette.accentText,
-                    },
-                  ]}
-                >
-                  {syncUser
-                    ? (syncUser.displayName || "U").slice(0, 1).toUpperCase()
-                    : "Sign In"}
-                </Text>
+                {syncUser ? (
+                  <Text
+                    style={[styles.authBtnText, { color: palette.accent }]}
+                  >
+                    {(syncUser.displayName || "U").slice(0, 1).toUpperCase()}
+                  </Text>
+                ) : (
+                  <View style={styles.signInRow}>
+                    <LogIn size={13} color={palette.accentText} />
+                    <Text
+                      style={[
+                        styles.authBtnText,
+                        { color: palette.accentText },
+                      ]}
+                    >
+                      Sign In
+                    </Text>
+                  </View>
+                )}
               </Pressable>
             ) : null}
           </View>
@@ -174,28 +232,29 @@ function KairosShell({
             },
           ]}
         >
-          {TABS.map((tab) => {
+          {tabs.map((tab) => {
             const selected = activeTab === tab.id;
+            const color = selected ? palette.accent : palette.muted;
             return (
               <Pressable
                 key={tab.id}
                 style={styles.tabItem}
                 onPress={() => setActiveTab(tab.id)}
               >
-                <Text
+                <View
                   style={[
-                    styles.tabIcon,
-                    { color: selected ? palette.accent : palette.muted },
+                    styles.tabIconWrap,
+                    selected && { backgroundColor: palette.accentSoft },
                   ]}
                 >
-                  {tab.icon}
-                </Text>
+                  {renderTabIcon(tab.id, color)}
+                </View>
                 <Text
                   style={[
                     styles.tabLabel,
                     {
-                      color: selected ? palette.accent : palette.muted,
-                      fontWeight: selected ? "700" : "600",
+                      color,
+                      fontFamily: selected ? FONTS.bold : FONTS.medium,
                     },
                   ]}
                 >
@@ -257,6 +316,18 @@ function ClerkConnectedApp() {
 }
 
 export default function App() {
+  const [fontsLoaded] = useFonts({
+    Outfit_400Regular,
+    Outfit_500Medium,
+    Outfit_600SemiBold,
+    Outfit_700Bold,
+    Outfit_800ExtraBold,
+  });
+
+  if (!fontsLoaded) {
+    return <View style={{ flex: 1, backgroundColor: "#121210" }} />;
+  }
+
   return (
     <SafeAreaProvider>
       {CLERK_PUBLISHABLE_KEY ? (
@@ -282,46 +353,53 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 18,
-    paddingVertical: 10,
+    paddingVertical: 11,
     borderBottomWidth: 1,
   },
   brandRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  brandDot: { width: 10, height: 10, borderRadius: 5 },
-  brandTitle: { fontSize: 19, fontWeight: "800", letterSpacing: -0.4 },
-  brandLight: { fontWeight: "400" },
+  brandTitle: {
+    fontSize: 20,
+    fontFamily: FONTS.extraBold,
+    letterSpacing: -0.4,
+  },
+  brandLight: { fontFamily: FONTS.regular },
   headerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
   iconBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
+    width: 36,
+    height: 36,
+    borderRadius: 11,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
-  iconBtnText: { fontSize: 15 },
   authBtn: {
-    minWidth: 34,
-    height: 34,
-    borderRadius: 17,
+    minWidth: 36,
+    height: 36,
+    borderRadius: 18,
     borderWidth: 1.5,
     paddingHorizontal: 12,
     alignItems: "center",
     justifyContent: "center",
   },
-  authBtnText: { fontSize: 12, fontWeight: "700" },
+  signInRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  authBtnText: { fontSize: 12, fontFamily: FONTS.bold },
   body: { flex: 1 },
   tabBar: {
     flexDirection: "row",
     borderTopWidth: 1,
-    paddingTop: 8,
+    paddingTop: 7,
     paddingBottom: 6,
   },
   tabItem: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: 2,
+    gap: 3,
   },
-  tabIcon: { fontSize: 17 },
+  tabIconWrap: {
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
   tabLabel: { fontSize: 10 },
 });

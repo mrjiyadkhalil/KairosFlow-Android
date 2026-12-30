@@ -7,8 +7,16 @@ import {
   TextInput,
   View,
 } from "react-native";
+import {
+  CheckCircle2,
+  Circle,
+  Minus,
+  Plus,
+  Target,
+  Trash2,
+} from "lucide-react-native";
 import { useKairos } from "../context/KairosContext";
-import { COLORS } from "../theme/colors";
+import { FONTS } from "../theme/typography";
 
 export function TasksScreen() {
   const {
@@ -69,7 +77,7 @@ export function TasksScreen() {
 
         <View style={styles.estimateRow}>
           <Text style={[styles.estimateLabel, { color: palette.muted }]}>
-            Est. Pomodoros:
+            Est. Sessions:
           </Text>
           <View style={styles.stepper}>
             <Pressable
@@ -79,9 +87,7 @@ export function TasksScreen() {
               ]}
               onPress={() => setEstimate((e) => Math.max(1, e - 1))}
             >
-              <Text style={[styles.stepBtnText, { color: palette.text }]}>
-                −
-              </Text>
+              <Minus size={14} color={palette.text} />
             </Pressable>
             <Text style={[styles.stepVal, { color: palette.text }]}>
               {estimate}
@@ -93,9 +99,7 @@ export function TasksScreen() {
               ]}
               onPress={() => setEstimate((e) => Math.min(12, e + 1))}
             >
-              <Text style={[styles.stepBtnText, { color: palette.text }]}>
-                +
-              </Text>
+              <Plus size={14} color={palette.text} />
             </Pressable>
           </View>
 
@@ -103,8 +107,9 @@ export function TasksScreen() {
             style={[styles.addBtn, { backgroundColor: palette.accent }]}
             onPress={handleAdd}
           >
+            <Plus size={14} color={palette.accentText} />
             <Text style={[styles.addBtnText, { color: palette.accentText }]}>
-              Add Task
+              Add
             </Text>
           </Pressable>
         </View>
@@ -122,7 +127,7 @@ export function TasksScreen() {
         </Text>
         {openTasks.length === 0 ? (
           <Text style={[styles.emptyText, { color: palette.muted }]}>
-            No active tasks. Add one above and link it to your Pomodoro timer.
+            No active tasks. Add one above and tap it to link with your timer.
           </Text>
         ) : (
           openTasks.map((task) => {
@@ -144,9 +149,7 @@ export function TasksScreen() {
                   style={styles.checkbox}
                   onPress={() => toggleTaskComplete(task.id)}
                 >
-                  <Text style={[styles.checkboxText, { color: palette.muted }]}>
-                    ○
-                  </Text>
+                  <Circle size={20} color={palette.muted} />
                 </Pressable>
 
                 <Pressable
@@ -156,19 +159,28 @@ export function TasksScreen() {
                   <Text style={[styles.taskTitle, { color: palette.text }]}>
                     {task.title}
                   </Text>
-                  <Text style={[styles.taskMeta, { color: palette.muted }]}>
-                    {task.completedPomodoros}/{task.estimatedPomodoros} sessions
-                    {isSelected ? " · Focused now" : " · Tap to focus"}
-                  </Text>
+                  <View style={styles.metaRow}>
+                    {isSelected ? (
+                      <Target size={11} color={palette.accent} />
+                    ) : null}
+                    <Text
+                      style={[
+                        styles.taskMeta,
+                        { color: isSelected ? palette.accent : palette.muted },
+                      ]}
+                    >
+                      {task.completedPomodoros}/{task.estimatedPomodoros}{" "}
+                      sessions
+                      {isSelected ? " · Focused now" : " · Tap to focus"}
+                    </Text>
+                  </View>
                 </Pressable>
 
                 <Pressable
                   style={styles.deleteBtn}
                   onPress={() => deleteTask(task.id)}
                 >
-                  <Text style={[styles.deleteText, { color: palette.muted }]}>
-                    ✕
-                  </Text>
+                  <Trash2 size={15} color={palette.muted} />
                 </Pressable>
               </View>
             );
@@ -193,7 +205,7 @@ export function TasksScreen() {
               style={[
                 styles.taskCard,
                 {
-                  opacity: 0.6,
+                  opacity: 0.62,
                   backgroundColor: palette.card,
                   borderColor: palette.border,
                 },
@@ -203,9 +215,7 @@ export function TasksScreen() {
                 style={styles.checkbox}
                 onPress={() => toggleTaskComplete(task.id)}
               >
-                <Text style={[styles.checkboxText, { color: "#7ea386" }]}>
-                  ✓
-                </Text>
+                <CheckCircle2 size={20} color="#7ea386" />
               </Pressable>
               <View style={{ flex: 1 }}>
                 <Text
@@ -225,9 +235,7 @@ export function TasksScreen() {
                 style={styles.deleteBtn}
                 onPress={() => deleteTask(task.id)}
               >
-                <Text style={[styles.deleteText, { color: palette.muted }]}>
-                  ✕
-                </Text>
+                <Trash2 size={15} color={palette.muted} />
               </Pressable>
             </View>
           ))}
@@ -238,38 +246,22 @@ export function TasksScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.bgBase,
-  },
+  container: { flex: 1 },
   content: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
     paddingTop: 14,
     paddingBottom: 32,
-    gap: 16,
+    gap: 14,
   },
-  panel: {
-    backgroundColor: COLORS.panelBg,
-    borderWidth: 1,
-    borderColor: COLORS.panelBorder,
-    borderRadius: 20,
-    padding: 16,
-    gap: 12,
-  },
-  panelTitle: {
-    color: COLORS.textMain,
-    fontSize: 15,
-    fontWeight: "700",
-  },
+  panel: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 12 },
+  panelTitle: { fontSize: 15, fontFamily: FONTS.bold },
   input: {
-    backgroundColor: COLORS.inputBg,
     borderWidth: 1,
-    borderColor: COLORS.inputBorder,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 11,
-    color: COLORS.textMain,
     fontSize: 14,
+    fontFamily: FONTS.medium,
   },
   estimateRow: {
     flexDirection: "row",
@@ -277,60 +269,37 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 10,
   },
-  estimateLabel: {
-    color: COLORS.textMuted,
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  stepper: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
+  estimateLabel: { fontSize: 13, fontFamily: FONTS.semiBold },
+  stepper: { flexDirection: "row", alignItems: "center", gap: 10 },
   stepBtn: {
     width: 32,
     height: 32,
     borderRadius: 10,
-    backgroundColor: COLORS.cardBg,
     borderWidth: 1,
-    borderColor: COLORS.cardBorder,
     alignItems: "center",
     justifyContent: "center",
   },
-  stepBtnText: {
-    color: COLORS.textMain,
-    fontSize: 16,
-    fontWeight: "700",
-  },
   stepVal: {
-    color: COLORS.textMain,
     fontSize: 15,
-    fontWeight: "700",
+    fontFamily: FONTS.bold,
     minWidth: 20,
     textAlign: "center",
   },
   addBtn: {
-    backgroundColor: COLORS.accentWork,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 12,
   },
-  addBtnText: {
-    color: COLORS.textInvert,
-    fontSize: 13,
-    fontWeight: "700",
-  },
-  emptyText: {
-    color: COLORS.textMuted,
-    fontSize: 13,
-  },
+  addBtnText: { fontSize: 13, fontFamily: FONTS.bold },
+  emptyText: { fontSize: 13, fontFamily: FONTS.regular },
   taskCard: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: COLORS.cardBg,
     borderWidth: 1,
-    borderColor: COLORS.cardBorder,
     borderRadius: 14,
     padding: 12,
   },
@@ -340,29 +309,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  checkboxText: {
-    fontSize: 20,
-    color: COLORS.textMuted,
-  },
-  taskTitle: {
-    color: COLORS.textMain,
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  completedTitle: {
-    textDecorationLine: "line-through",
-    color: COLORS.textMuted,
-  },
-  taskMeta: {
-    color: COLORS.textMuted,
-    fontSize: 11,
-    marginTop: 2,
-  },
-  deleteBtn: {
-    padding: 6,
-  },
-  deleteText: {
-    color: COLORS.textMuted,
-    fontSize: 14,
-  },
+  taskTitle: { fontSize: 14, fontFamily: FONTS.semiBold },
+  completedTitle: { textDecorationLine: "line-through" },
+  metaRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
+  taskMeta: { fontSize: 11, fontFamily: FONTS.medium },
+  deleteBtn: { padding: 6 },
 });

@@ -8,8 +8,19 @@ import {
   Text,
   View,
 } from "react-native";
+import {
+  Cloud,
+  Download,
+  Minus,
+  Palette,
+  Plus,
+  Shield,
+  Sliders,
+  Volume2,
+} from "lucide-react-native";
 import { useKairos, type SyncUserIdentity } from "../context/KairosContext";
 import { COLOR_PALETTES } from "../constants/kairos";
+import { FONTS } from "../theme/typography";
 
 interface SettingsScreenProps {
   syncUser: SyncUserIdentity | null;
@@ -50,7 +61,7 @@ function DurationRow({
           style={[styles.stepBtn, { backgroundColor: cardBg, borderColor }]}
           onPress={() => onChange(Math.max(min, value - step))}
         >
-          <Text style={[styles.stepBtnText, { color: textColor }]}>−</Text>
+          <Minus size={14} color={textColor} />
         </Pressable>
         <Text style={[styles.stepVal, { color: accentColor }]}>
           {value} {unit}
@@ -59,7 +70,7 @@ function DurationRow({
           style={[styles.stepBtn, { backgroundColor: cardBg, borderColor }]}
           onPress={() => onChange(Math.min(max, value + step))}
         >
-          <Text style={[styles.stepBtnText, { color: textColor }]}>+</Text>
+          <Plus size={14} color={textColor} />
         </Pressable>
       </View>
     </View>
@@ -155,16 +166,19 @@ export function SettingsScreen({
           { backgroundColor: palette.panel, borderColor: palette.border },
         ]}
       >
-        <Text style={[styles.panelTitle, { color: palette.text }]}>
-          Account &amp; Cloud Sync
-        </Text>
+        <View style={styles.titleRow}>
+          <Cloud size={16} color={palette.accent} />
+          <Text style={[styles.panelTitle, { color: palette.text }]}>
+            Account &amp; Cloud Sync
+          </Text>
+        </View>
         {syncUser ? (
           <View style={{ gap: 10 }}>
             <Text style={[styles.accountName, { color: palette.text }]}>
               {syncUser.displayName}
             </Text>
             <Text style={[styles.rowDesc, { color: "#86efac" }]}>
-              ✓ Connected to mrjiyadkhalil.me · {syncStatus.toUpperCase()}
+              Connected to mrjiyadkhalil.me · {syncStatus.toUpperCase()}
               {lastSyncedAt
                 ? ` · ${new Date(lastSyncedAt).toLocaleTimeString([], {
                     hour: "numeric",
@@ -224,19 +238,22 @@ export function SettingsScreen({
         )}
       </View>
 
-      {/* Appearance: Theme & 6 Color Palettes (Windows Feature) */}
+      {/* Appearance: Theme & 6 Color Palettes */}
       <View
         style={[
           styles.panel,
           { backgroundColor: palette.panel, borderColor: palette.border },
         ]}
       >
-        <Text style={[styles.panelTitle, { color: palette.text }]}>
-          Appearance &amp; Theme
-        </Text>
+        <View style={styles.titleRow}>
+          <Palette size={16} color={palette.accent} />
+          <Text style={[styles.panelTitle, { color: palette.text }]}>
+            Appearance &amp; Theme
+          </Text>
+        </View>
         <ToggleRow
           label="Dark Mode"
-          description="Switch between Warm Charcoal Dark and Warm Paper Light"
+          description="Warm Charcoal Dark vs Warm Paper Light"
           value={settings.theme === "dark"}
           textColor={palette.text}
           mutedColor={palette.muted}
@@ -285,9 +302,12 @@ export function SettingsScreen({
           { backgroundColor: palette.panel, borderColor: palette.border },
         ]}
       >
-        <Text style={[styles.panelTitle, { color: palette.text }]}>
-          Timer Durations
-        </Text>
+        <View style={styles.titleRow}>
+          <Sliders size={16} color={palette.accent} />
+          <Text style={[styles.panelTitle, { color: palette.text }]}>
+            Timer Durations
+          </Text>
+        </View>
         <DurationRow
           label="Focus Duration"
           value={settings.workDuration}
@@ -345,9 +365,12 @@ export function SettingsScreen({
           { backgroundColor: palette.panel, borderColor: palette.border },
         ]}
       >
-        <Text style={[styles.panelTitle, { color: palette.text }]}>
-          Strict Mode &amp; Background Focus
-        </Text>
+        <View style={styles.titleRow}>
+          <Shield size={16} color={palette.accent} />
+          <Text style={[styles.panelTitle, { color: palette.text }]}>
+            Strict Mode &amp; Background Focus
+          </Text>
+        </View>
         <ToggleRow
           label="Strict Mode"
           description="Lock mode/tree during focus & require typing END to quit"
@@ -441,9 +464,12 @@ export function SettingsScreen({
           { backgroundColor: palette.panel, borderColor: palette.border },
         ]}
       >
-        <Text style={[styles.panelTitle, { color: palette.text }]}>
-          Ambient Audio &amp; Data Backup
-        </Text>
+        <View style={styles.titleRow}>
+          <Volume2 size={16} color={palette.accent} />
+          <Text style={[styles.panelTitle, { color: palette.text }]}>
+            Ambient Audio &amp; Data Backup
+          </Text>
+        </View>
         <DurationRow
           label="Ambient Volume"
           value={settings.musicVolume}
@@ -464,8 +490,9 @@ export function SettingsScreen({
           ]}
           onPress={() => void handleExportBackup()}
         >
+          <Download size={15} color={palette.text} />
           <Text style={[styles.secondaryBtnText, { color: palette.text }]}>
-            📤 Export Focus Data Backup (JSON)
+            Export Focus Data Backup (JSON)
           </Text>
         </Pressable>
       </View>
@@ -481,20 +508,16 @@ const styles = StyleSheet.create({
     paddingBottom: 32,
     gap: 14,
   },
-  panel: {
-    borderWidth: 1,
-    borderRadius: 20,
-    padding: 16,
-    gap: 14,
-  },
-  panelTitle: { fontSize: 15, fontWeight: "700" },
+  panel: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 14 },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 7 },
+  panelTitle: { fontSize: 15, fontFamily: FONTS.bold },
   row: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  rowLabel: { fontSize: 14, fontWeight: "600" },
-  rowDesc: { fontSize: 12, marginTop: 2 },
+  rowLabel: { fontSize: 14, fontFamily: FONTS.semiBold },
+  rowDesc: { fontSize: 12, marginTop: 2, fontFamily: FONTS.regular },
   stepper: { flexDirection: "row", alignItems: "center", gap: 10 },
   stepBtn: {
     width: 32,
@@ -504,9 +527,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  stepBtnText: { fontSize: 16, fontWeight: "700" },
-  stepVal: { fontSize: 14, fontWeight: "700", minWidth: 56, textAlign: "center" },
-  accountName: { fontSize: 15, fontWeight: "700" },
+  stepVal: {
+    fontSize: 14,
+    fontFamily: FONTS.bold,
+    minWidth: 56,
+    textAlign: "center",
+  },
+  accountName: { fontSize: 15, fontFamily: FONTS.bold },
   accountActions: { flexDirection: "row", gap: 10 },
   primaryBtn: {
     borderRadius: 12,
@@ -514,15 +541,18 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     alignItems: "center",
   },
-  primaryBtnText: { fontWeight: "700", fontSize: 13 },
+  primaryBtnText: { fontFamily: FONTS.bold, fontSize: 13 },
   secondaryBtn: {
+    flexDirection: "row",
+    gap: 7,
     borderWidth: 1,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 11,
     alignItems: "center",
+    justifyContent: "center",
   },
-  secondaryBtnText: { fontWeight: "600", fontSize: 13 },
+  secondaryBtnText: { fontFamily: FONTS.semiBold, fontSize: 13 },
   paletteGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   paletteChip: {
     width: "31%",
@@ -535,5 +565,5 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   swatchDot: { width: 12, height: 12, borderRadius: 6 },
-  paletteName: { fontSize: 11, fontWeight: "600", flex: 1 },
+  paletteName: { fontSize: 11, fontFamily: FONTS.semiBold, flex: 1 },
 });

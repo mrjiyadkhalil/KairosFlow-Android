@@ -12,7 +12,15 @@ import {
 import * as WebBrowser from "expo-web-browser";
 import * as Linking from "expo-linking";
 import { useAuth, useSignIn, useSignUp, useSSO } from "@clerk/clerk-expo";
+import {
+  CheckCircle2,
+  LogOut,
+  RefreshCw,
+  Sparkles,
+  X,
+} from "lucide-react-native";
 import { COLORS } from "../theme/colors";
+import { FONTS } from "../theme/typography";
 import type { SyncUserIdentity } from "../context/KairosContext";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -79,11 +87,11 @@ export function ClerkAuthModal({
         setError("Google sign-in was cancelled or needs additional verification.");
       }
     } catch (err: unknown) {
-      const msg =
+      setError(
         err instanceof Error
           ? err.message
-          : "Google sign-in failed. Make sure Google OAuth is enabled in Clerk.";
-      setError(msg);
+          : "Google sign-in failed. Make sure Google OAuth is enabled in Clerk."
+      );
     } finally {
       setBusy(false);
     }
@@ -110,11 +118,7 @@ export function ClerkAuthModal({
         setError("Additional verification required. Try Continue with Google.");
       }
     } catch (err: unknown) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Invalid email or password."
-      );
+      setError(err instanceof Error ? err.message : "Invalid email or password.");
     } finally {
       setBusy(false);
     }
@@ -136,9 +140,7 @@ export function ClerkAuthModal({
       await signUp.prepareEmailAddressVerification({ strategy: "email_code" });
       setPendingVerification(true);
     } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : "Could not create account."
-      );
+      setError(err instanceof Error ? err.message : "Could not create account.");
     } finally {
       setBusy(false);
     }
@@ -160,9 +162,7 @@ export function ClerkAuthModal({
         setError("Verification incomplete. Please check the 6-digit code.");
       }
     } catch (err: unknown) {
-      setError(
-        err instanceof Error ? err.message : "Invalid verification code."
-      );
+      setError(err instanceof Error ? err.message : "Invalid verification code.");
     } finally {
       setBusy(false);
     }
@@ -178,11 +178,14 @@ export function ClerkAuthModal({
       <View style={styles.backdrop}>
         <View style={styles.card}>
           <View style={styles.header}>
-            <Text style={styles.title}>
-              {syncUser ? "KairosFlow Account" : "Connect KairosFlow"}
-            </Text>
+            <View style={styles.titleRow}>
+              <Sparkles size={18} color={COLORS.accentWork} />
+              <Text style={styles.title}>
+                {syncUser ? "KairosFlow Account" : "Connect KairosFlow"}
+              </Text>
+            </View>
             <Pressable onPress={onClose} style={styles.closeBtn}>
-              <Text style={styles.closeText}>✕</Text>
+              <X size={16} color={COLORS.textMuted} />
             </Pressable>
           </View>
 
@@ -197,9 +200,12 @@ export function ClerkAuthModal({
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.profileName}>{syncUser.displayName}</Text>
-                    <Text style={styles.connectedText}>
-                      ✓ Connected to mrjiyadkhalil.me
-                    </Text>
+                    <View style={styles.connectedRow}>
+                      <CheckCircle2 size={13} color="#86efac" />
+                      <Text style={styles.connectedText}>
+                        Connected to mrjiyadkhalil.me
+                      </Text>
+                    </View>
                     <Text style={styles.metaText}>
                       Sync: {syncStatus.toUpperCase()}
                       {lastSyncedAt
@@ -216,6 +222,7 @@ export function ClerkAuthModal({
                   style={styles.primaryBtn}
                   onPress={() => void onSyncNow()}
                 >
+                  <RefreshCw size={15} color={COLORS.textInvert} />
                   <Text style={styles.primaryBtnText}>Sync Cloud Data Now</Text>
                 </Pressable>
 
@@ -226,6 +233,7 @@ export function ClerkAuthModal({
                     onClose();
                   }}
                 >
+                  <LogOut size={15} color="#fca5a5" />
                   <Text style={styles.dangerBtnText}>Sign Out</Text>
                 </Pressable>
               </View>
@@ -236,7 +244,6 @@ export function ClerkAuthModal({
                   tasks, forest trees, and stats across Web, Windows, and Android.
                 </Text>
 
-                {/* Google OAuth Button */}
                 <Pressable
                   style={styles.googleBtn}
                   onPress={() => void handleGoogleSignIn()}
@@ -257,7 +264,6 @@ export function ClerkAuthModal({
                   <View style={styles.dividerLine} />
                 </View>
 
-                {/* Sign In / Sign Up Tabs */}
                 <View style={styles.modeRow}>
                   <Pressable
                     style={[
@@ -376,7 +382,7 @@ export function ClerkAuthModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.72)",
+    backgroundColor: "rgba(0, 0, 0, 0.74)",
     justifyContent: "center",
     padding: 20,
   },
@@ -394,10 +400,11 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 14,
   },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   title: {
     color: COLORS.textMain,
     fontSize: 18,
-    fontWeight: "700",
+    fontFamily: FONTS.bold,
   },
   closeBtn: {
     width: 32,
@@ -407,15 +414,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  closeText: {
-    color: COLORS.textMuted,
-    fontSize: 14,
-    fontWeight: "700",
-  },
   subtitle: {
     color: COLORS.textMuted,
     fontSize: 13,
     lineHeight: 19,
+    fontFamily: FONTS.regular,
   },
   googleBtn: {
     backgroundColor: "#eae6df",
@@ -426,46 +429,21 @@ const styles = StyleSheet.create({
   googleBtnText: {
     color: "#121210",
     fontSize: 14,
-    fontWeight: "700",
+    fontFamily: FONTS.bold,
   },
-  dividerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  dividerLine: {
-    flex: 1,
-    height: 1,
-    backgroundColor: COLORS.panelBorder,
-  },
-  dividerText: {
-    color: COLORS.textMuted,
-    fontSize: 12,
-  },
+  dividerRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  dividerLine: { flex: 1, height: 1, backgroundColor: COLORS.panelBorder },
+  dividerText: { color: COLORS.textMuted, fontSize: 12, fontFamily: FONTS.regular },
   modeRow: {
     flexDirection: "row",
     backgroundColor: COLORS.cardBg,
     borderRadius: 12,
     padding: 3,
   },
-  modeBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 10,
-    alignItems: "center",
-  },
-  modeBtnActive: {
-    backgroundColor: COLORS.accentWork,
-  },
-  modeBtnText: {
-    color: COLORS.textMuted,
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  modeBtnTextActive: {
-    color: COLORS.textInvert,
-    fontWeight: "700",
-  },
+  modeBtn: { flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: "center" },
+  modeBtnActive: { backgroundColor: COLORS.accentWork },
+  modeBtnText: { color: COLORS.textMuted, fontSize: 13, fontFamily: FONTS.semiBold },
+  modeBtnTextActive: { color: COLORS.textInvert, fontFamily: FONTS.bold },
   input: {
     backgroundColor: COLORS.inputBg,
     borderWidth: 1,
@@ -475,35 +453,39 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     color: COLORS.textMain,
     fontSize: 14,
+    fontFamily: FONTS.medium,
   },
   primaryBtn: {
+    flexDirection: "row",
+    gap: 8,
     backgroundColor: COLORS.accentWork,
     borderRadius: 14,
     paddingVertical: 13,
     alignItems: "center",
+    justifyContent: "center",
   },
   primaryBtnText: {
     color: COLORS.textInvert,
     fontSize: 14,
-    fontWeight: "700",
+    fontFamily: FONTS.bold,
   },
   dangerBtn: {
+    flexDirection: "row",
+    gap: 8,
     backgroundColor: "rgba(217, 107, 107, 0.14)",
     borderWidth: 1,
     borderColor: "rgba(217, 107, 107, 0.35)",
     borderRadius: 14,
     paddingVertical: 12,
     alignItems: "center",
+    justifyContent: "center",
   },
-  dangerBtnText: {
-    color: "#fca5a5",
-    fontSize: 14,
-    fontWeight: "700",
-  },
+  dangerBtnText: { color: "#fca5a5", fontSize: 14, fontFamily: FONTS.bold },
   errorText: {
     color: "#fca5a5",
     fontSize: 12,
     textAlign: "center",
+    fontFamily: FONTS.medium,
   },
   profileBox: {
     flexDirection: "row",
@@ -525,24 +507,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  avatarText: {
-    color: COLORS.textMain,
-    fontSize: 18,
-    fontWeight: "700",
-  },
-  profileName: {
-    color: COLORS.textMain,
-    fontSize: 15,
-    fontWeight: "700",
-  },
-  connectedText: {
-    color: "#86efac",
-    fontSize: 12,
-    marginTop: 2,
-  },
-  metaText: {
-    color: COLORS.textMuted,
-    fontSize: 11,
-    marginTop: 2,
-  },
+  avatarText: { color: COLORS.textMain, fontSize: 18, fontFamily: FONTS.bold },
+  profileName: { color: COLORS.textMain, fontSize: 15, fontFamily: FONTS.bold },
+  connectedRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 2 },
+  connectedText: { color: "#86efac", fontSize: 12, fontFamily: FONTS.medium },
+  metaText: { color: COLORS.textMuted, fontSize: 11, marginTop: 2, fontFamily: FONTS.regular },
 });

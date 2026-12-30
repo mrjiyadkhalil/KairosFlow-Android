@@ -7,7 +7,9 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { ShieldAlert, X } from "lucide-react-native";
 import { COLORS } from "../theme/colors";
+import { FONTS } from "../theme/typography";
 
 interface StrictEndModalProps {
   visible: boolean;
@@ -43,7 +45,16 @@ export function StrictEndModal({
     >
       <View style={styles.backdrop}>
         <View style={styles.card}>
-          <Text style={styles.title}>🛡 Strict Mode Active</Text>
+          <View style={styles.header}>
+            <View style={styles.titleRow}>
+              <ShieldAlert size={20} color="#fca5a5" />
+              <Text style={styles.title}>Strict Mode Active</Text>
+            </View>
+            <Pressable onPress={handleClose} style={styles.closeBtn}>
+              <X size={16} color={COLORS.textMuted} />
+            </Pressable>
+          </View>
+
           <Text style={styles.desc}>
             You are in a locked Strict Mode focus session. To end or reset early,
             type <Text style={styles.bold}>END</Text> below to confirm.
@@ -79,7 +90,7 @@ export function StrictEndModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.72)",
+    backgroundColor: "rgba(0, 0, 0, 0.74)",
     justifyContent: "center",
     padding: 20,
   },
@@ -91,20 +102,28 @@ const styles = StyleSheet.create({
     padding: 20,
     gap: 14,
   },
-  title: {
-    color: "#fca5a5",
-    fontSize: 18,
-    fontWeight: "700",
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  title: { color: "#fca5a5", fontSize: 18, fontFamily: FONTS.bold },
+  closeBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    backgroundColor: COLORS.cardBg,
+    alignItems: "center",
+    justifyContent: "center",
   },
   desc: {
     color: COLORS.textMuted,
     fontSize: 14,
     lineHeight: 20,
+    fontFamily: FONTS.regular,
   },
-  bold: {
-    color: COLORS.textMain,
-    fontWeight: "800",
-  },
+  bold: { color: COLORS.textMain, fontFamily: FONTS.extraBold },
   input: {
     backgroundColor: COLORS.inputBg,
     borderWidth: 1,
@@ -114,12 +133,9 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     color: COLORS.textMain,
     fontSize: 15,
-    fontWeight: "700",
+    fontFamily: FONTS.bold,
   },
-  actions: {
-    flexDirection: "row",
-    gap: 10,
-  },
+  actions: { flexDirection: "row", gap: 10 },
   stayBtn: {
     flex: 1,
     backgroundColor: COLORS.cardBg,
@@ -127,11 +143,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     alignItems: "center",
   },
-  stayText: {
-    color: COLORS.textMain,
-    fontWeight: "700",
-    fontSize: 13,
-  },
+  stayText: { color: COLORS.textMain, fontFamily: FONTS.bold, fontSize: 13 },
   endBtn: {
     flex: 1,
     backgroundColor: "#dc2626",
@@ -139,9 +151,5 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     alignItems: "center",
   },
-  endText: {
-    color: "#ffffff",
-    fontWeight: "700",
-    fontSize: 13,
-  },
+  endText: { color: "#ffffff", fontFamily: FONTS.bold, fontSize: 13 },
 });

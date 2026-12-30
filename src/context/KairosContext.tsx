@@ -102,6 +102,13 @@ export interface HonestStatsSummary {
   distractionCount: number;
 }
 
+export interface SubjectBreakdownItem {
+  subject: string;
+  minutes: number;
+  sessions: number;
+  percent: number;
+}
+
 interface KairosContextValue {
   hydrated: boolean;
   settings: Settings;
@@ -133,6 +140,7 @@ interface KairosContextValue {
   weeklySummary: WeeklyGoalSummary;
   achievements: AchievementProgress[];
   honestStats: HonestStatsSummary;
+  subjectBreakdown: SubjectBreakdownItem[];
   // Sync state
   syncStatus: "offline" | "idle" | "syncing" | "synced" | "error";
   lastSyncedAt: string | null;
@@ -152,6 +160,7 @@ interface KairosContextValue {
   deleteTask: (taskId: string) => void;
   setActiveTask: (taskId: string | null) => void;
   addManualLog: (dateKey: string, minutes: number, note?: string) => void;
+  deleteSession: (sessionId: string) => void;
   triggerCloudSync: () => Promise<void>;
 }
 
@@ -1226,6 +1235,17 @@ export function KairosProvider({
     [queueCloudSync]
   );
 
+  const deleteSession = useCallback(
+    (sessionId: string) => {
+      const nextSessions = sessionsRef.current.filter((s) => s.id !== sessionId);
+      sessionsRef.current = nextSessions;
+      setSessions(nextSessions);
+      void saveSessions(nextSessions);
+      queueCloudSync();
+    },
+    [queueCloudSync]
+  );
+
   const resolveAwayPrompt = useCallback(
     (reason: AwayReason) => {
       if (!pendingAwayPrompt) return;
@@ -1295,6 +1315,38 @@ export function KairosProvider({
     };
   }, [sessions]);
 
+  const subjectBreakdown = useMemo<SubjectBreakdownItem[]>(() => {
+    const map = new Map<string, { minutes: number; sessions: number }>();
+    let grandTotal = 0;
+
+    for (const s of sessions) {
+      if (s.status !== "completed" && s.status !== "manual") continue;
+      const key =
+        (s.subject || s.taskTitle || s.category || "General").trim() ||
+        "General";
+      const mins = Math.max(
+        0,
+        s.durationMinutes || Math.round((s.focusedSeconds || 0) / 60)
+      );
+      if (mins <= 0) continue;
+      const prev = map.get(key) || { minutes: 0, sessions: 0 };
+      map.set(key, { minutes: prev.minutes + mins, sessions: prev.sessions + 1 });
+      grandTotal += mins;
+    }
+
+    if (grandTotal <= 0) return [];
+
+    return Array.from(map.entries())
+      .map(([subject, info]) => ({
+        subject,
+        minutes: info.minutes,
+        sessions: info.sessions,
+        percent: Math.round((info.minutes / grandTotal) * 100),
+      }))
+      .sort((a, b) => b.minutes - a.minutes)
+      .slice(0, 6);
+  }, [sessions]);
+
   // Derived analytics
   const dailyGoal = useMemo(
     () =>
@@ -1350,6 +1402,7 @@ export function KairosProvider({
     weeklySummary,
     achievements,
     honestStats,
+    subjectBreakdown,
     syncStatus,
     lastSyncedAt,
     startTimer,
@@ -1366,6 +1419,7 @@ export function KairosProvider({
     deleteTask,
     setActiveTask,
     addManualLog,
+    deleteSession,
     triggerCloudSync,
   };
 

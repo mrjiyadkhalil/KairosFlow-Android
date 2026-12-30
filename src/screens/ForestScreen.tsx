@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Sparkles, Trees } from "lucide-react-native";
 import { useKairos } from "../context/KairosContext";
 import { FOCUS_TREES, FOREST_LEVELS } from "../constants/kairos";
 import { TreeSvg } from "../components/TreeSvg";
 import { getLocalDateString } from "../lib/sessionData";
+import { FONTS } from "../theme/typography";
 import type { TreeTypeId } from "../types/kairos";
 
 export function ForestScreen() {
@@ -29,7 +31,6 @@ export function ForestScreen() {
     return keys;
   }, []);
 
-  // Collect trees from both sessions and daily stats.trees (matching web + Windows)
   const allTrees = useMemo(() => {
     const list: { id: string; date: string; type: TreeTypeId; mins: number }[] = [];
     const seen = new Set<string>();
@@ -110,16 +111,26 @@ export function ForestScreen() {
         ]}
       >
         <View style={styles.levelRow}>
-          <View>
-            <Text style={[styles.levelTitle, { color: palette.text }]}>
-              🌲 Level {currentLevel.level} · {currentLevel.name}
-            </Text>
-            <Text style={[styles.levelSub, { color: palette.muted }]}>
-              {totalTrees} trees grown
-              {nextLevel
-                ? ` · ${nextLevel.minTrees - totalTrees} more to ${nextLevel.name}`
-                : " · Max Level!"}
-            </Text>
+          <View style={styles.levelLeft}>
+            <View
+              style={[
+                styles.levelIconBox,
+                { backgroundColor: palette.accentSoft },
+              ]}
+            >
+              <Trees size={20} color={palette.accent} />
+            </View>
+            <View>
+              <Text style={[styles.levelTitle, { color: palette.text }]}>
+                Level {currentLevel.level} · {currentLevel.name}
+              </Text>
+              <Text style={[styles.levelSub, { color: palette.muted }]}>
+                {totalTrees} trees grown
+                {nextLevel
+                  ? ` · ${nextLevel.minTrees - totalTrees} to ${nextLevel.name}`
+                  : " · Max Level"}
+              </Text>
+            </View>
           </View>
           <Text style={[styles.levelPct, { color: palette.accent }]}>
             {levelProgress}%
@@ -152,9 +163,7 @@ export function ForestScreen() {
               <Pressable
                 key={tree.id}
                 disabled={isStrictLocked}
-                onPress={() =>
-                  updateSettings({ selectedTreeType: tree.id })
-                }
+                onPress={() => updateSettings({ selectedTreeType: tree.id })}
                 style={[
                   styles.speciesCard,
                   {
@@ -172,7 +181,7 @@ export function ForestScreen() {
                   {tree.name}
                 </Text>
                 <Text style={[styles.speciesMeta, { color: palette.muted }]}>
-                  {tree.recommendedMinutes}m · {tree.tagline.split(" ")[0]}
+                  {tree.recommendedMinutes} min
                 </Text>
               </Pressable>
             );
@@ -212,7 +221,7 @@ export function ForestScreen() {
                     { color: palette.muted },
                     gardenScope === sc && {
                       color: palette.accentText,
-                      fontWeight: "700",
+                      fontFamily: FONTS.bold,
                     },
                   ]}
                 >
@@ -224,10 +233,13 @@ export function ForestScreen() {
         </View>
 
         {gardenTrees.length === 0 ? (
-          <Text style={[styles.emptyText, { color: palette.muted }]}>
-            No trees planted {gardenScope === "today" ? "today" : "this week"} yet.
-            Complete a focus session to grow your first tree!
-          </Text>
+          <View style={styles.emptyBox}>
+            <Sparkles size={24} color={palette.accent} />
+            <Text style={[styles.emptyText, { color: palette.muted }]}>
+              No trees planted {gardenScope === "today" ? "today" : "this week"}{" "}
+              yet. Complete a focus session to grow your first tree!
+            </Text>
+          </View>
         ) : (
           <View style={styles.gardenGrid}>
             {gardenTrees.map((item) => (
@@ -257,25 +269,28 @@ export function ForestScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   content: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
     paddingTop: 14,
     paddingBottom: 32,
-    gap: 16,
+    gap: 14,
   },
-  panel: {
-    borderWidth: 1,
-    borderRadius: 20,
-    padding: 16,
-    gap: 12,
-  },
+  panel: { borderWidth: 1, borderRadius: 20, padding: 16, gap: 12 },
   levelRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-  levelTitle: { fontSize: 16, fontWeight: "700" },
-  levelSub: { fontSize: 12, marginTop: 2 },
-  levelPct: { fontSize: 15, fontWeight: "700" },
+  levelLeft: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
+  levelIconBox: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  levelTitle: { fontSize: 15, fontFamily: FONTS.bold },
+  levelSub: { fontSize: 12, marginTop: 2, fontFamily: FONTS.regular },
+  levelPct: { fontSize: 15, fontFamily: FONTS.bold },
   progressTrack: {
     height: 7,
     borderRadius: 4,
@@ -283,12 +298,8 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   progressFill: { height: "100%", borderRadius: 4 },
-  sectionTitle: { fontSize: 15, fontWeight: "700" },
-  speciesGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-  },
+  sectionTitle: { fontSize: 15, fontFamily: FONTS.bold },
+  speciesGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   speciesCard: {
     width: "48%",
     borderWidth: 1.5,
@@ -297,8 +308,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 4,
   },
-  speciesName: { fontSize: 13, fontWeight: "700" },
-  speciesMeta: { fontSize: 11 },
+  speciesName: { fontSize: 13, fontFamily: FONTS.bold },
+  speciesMeta: { fontSize: 11, fontFamily: FONTS.medium },
   gardenHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -310,18 +321,16 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     padding: 3,
   },
-  scopeBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
+  scopeBtn: { paddingHorizontal: 10, paddingVertical: 5, borderRadius: 8 },
+  scopeText: { fontSize: 11, fontFamily: FONTS.semiBold },
+  emptyBox: { alignItems: "center", paddingVertical: 14, gap: 8 },
+  emptyText: {
+    fontSize: 13,
+    lineHeight: 19,
+    textAlign: "center",
+    fontFamily: FONTS.regular,
   },
-  scopeText: { fontSize: 11, fontWeight: "600" },
-  emptyText: { fontSize: 13, lineHeight: 19 },
-  gardenGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-  },
+  gardenGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   gardenTile: {
     width: "22%",
     borderWidth: 1,
@@ -329,5 +338,5 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     alignItems: "center",
   },
-  gardenMins: { fontSize: 11, fontWeight: "700", marginTop: 2 },
+  gardenMins: { fontSize: 11, fontFamily: FONTS.bold, marginTop: 2 },
 });
