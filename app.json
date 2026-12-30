@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "KairosFlow",
+    "slug": "kairosflow",
+    "scheme": "kairosflow",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#121210",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#121210"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "me.mrjiyadkhalil.kairosflow"
+    },
+    "android": {
+      "package": "me.mrjiyadkhalil.kairosflow",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#121210",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "color": "#c9a26b"
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableProguardInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "useLegacyPackaging": true
+          }
+        }
+      ],
+      "./plugins/withAndroidSizeOptimization",
+      "expo-secure-store",
+      "expo-audio",
+      "expo-web-browser"
+    ]
+  }
+}
