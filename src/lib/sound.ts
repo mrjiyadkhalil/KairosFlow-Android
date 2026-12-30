@@ -6,35 +6,30 @@ import type { Settings } from "../types/kairos";
 export interface AmbientPreset {
   id: Settings["offlineSoundId"];
   label: string;
-  icon: string;
-  /** Lightweight on-demand stream URL so APK stays under 25 MB */
+  /** Lightweight on-demand stream URL so APK stays under 20 MB */
   url: string | null;
 }
 
 export const AMBIENT_PRESETS: AmbientPreset[] = [
-  { id: "none", label: "Silence", icon: "🔇", url: null },
+  { id: "none", label: "Silence", url: null },
   {
     id: "rain",
     label: "Rain",
-    icon: "🌧️",
     url: "https://cdn.pixabay.com/audio/2022/05/13/audio_257112ce99.mp3",
   },
   {
     id: "forest",
     label: "Forest",
-    icon: "🌲",
     url: "https://cdn.pixabay.com/audio/2021/08/09/audio_dc39bde808.mp3",
   },
   {
     id: "cafe",
     label: "Cafe",
-    icon: "☕",
     url: "https://cdn.pixabay.com/audio/2022/03/10/audio_c8c8a73467.mp3",
   },
   {
     id: "brown",
     label: "Deep Calm",
-    icon: "🌊",
     url: "https://cdn.pixabay.com/audio/2022/03/15/audio_8cb749d484.mp3",
   },
 ];

@@ -294,19 +294,19 @@ export function calculateWeeklyGoalSummary(
 }
 
 export const ACHIEVEMENT_DEFINITIONS = [
-  { id: "first_session", title: "First Focus", description: "Complete your first focus session", icon: "🌱", category: "sessions", targetValue: 1 },
-  { id: "first_goal", title: "Goal Getter", description: "Reach your daily focus goal", icon: "🎯", category: "goals", targetValue: 1 },
-  { id: "streak_3", title: "Streak Starter", description: "Maintain a 3-day focus streak", icon: "🔥", category: "streaks", targetValue: 3 },
-  { id: "streak_7", title: "Weekly Warrior", description: "Maintain a 7-day focus streak", icon: "⚡", category: "streaks", targetValue: 7 },
-  { id: "streak_14", title: "Focus Legend", description: "Maintain a 14-day focus streak", icon: "👑", category: "streaks", targetValue: 14 },
-  { id: "deep_diver", title: "Deep Diver", description: "Complete a single session of 45+ minutes", icon: "🌊", category: "sessions", targetValue: 45 },
-  { id: "marathoner", title: "Focus Marathoner", description: "Complete a single session of 60+ minutes", icon: "🏃", category: "sessions", targetValue: 60 },
-  { id: "hours_10", title: "Time Investor", description: "Accumulate 10 total hours of focus", icon: "⏳", category: "time", targetValue: 600 },
-  { id: "hours_50", title: "Focus Centurion", description: "Accumulate 50 total hours of focus", icon: "🏆", category: "time", targetValue: 3000 },
-  { id: "early_bird", title: "Early Bird", description: "Complete a focus session before 9:00 AM", icon: "🌅", category: "special", targetValue: 1 },
-  { id: "night_owl", title: "Night Owl", description: "Complete a focus session after 8:00 PM", icon: "🦉", category: "special", targetValue: 1 },
-  { id: "sessions_25", title: "Flow Master", description: "Complete 25 total focus sessions", icon: "💎", category: "sessions", targetValue: 25 },
-  { id: "task_crusher", title: "Task Crusher", description: "Complete 5 different tasks", icon: "✅", category: "tasks", targetValue: 5 },
+  { id: "first_session", title: "First Focus", description: "Complete your first focus session", icon: "award", category: "sessions", targetValue: 1 },
+  { id: "first_goal", title: "Goal Getter", description: "Reach your daily focus goal", icon: "target", category: "goals", targetValue: 1 },
+  { id: "streak_3", title: "Streak Starter", description: "Maintain a 3-day focus streak", icon: "flame", category: "streaks", targetValue: 3 },
+  { id: "streak_7", title: "Weekly Warrior", description: "Maintain a 7-day focus streak", icon: "zap", category: "streaks", targetValue: 7 },
+  { id: "streak_14", title: "Focus Legend", description: "Maintain a 14-day focus streak", icon: "crown", category: "streaks", targetValue: 14 },
+  { id: "deep_diver", title: "Deep Diver", description: "Complete a single session of 45+ minutes", icon: "clock", category: "sessions", targetValue: 45 },
+  { id: "marathoner", title: "Focus Marathoner", description: "Complete a single session of 60+ minutes", icon: "clock", category: "sessions", targetValue: 60 },
+  { id: "hours_10", title: "Time Investor", description: "Accumulate 10 total hours of focus", icon: "trophy", category: "time", targetValue: 600 },
+  { id: "hours_50", title: "Focus Centurion", description: "Accumulate 50 total hours of focus", icon: "trophy", category: "time", targetValue: 3000 },
+  { id: "early_bird", title: "Early Bird", description: "Complete a focus session before 9:00 AM", icon: "sun", category: "special", targetValue: 1 },
+  { id: "night_owl", title: "Night Owl", description: "Complete a focus session after 8:00 PM", icon: "moon", category: "special", targetValue: 1 },
+  { id: "sessions_25", title: "Flow Master", description: "Complete 25 total focus sessions", icon: "award", category: "sessions", targetValue: 25 },
+  { id: "task_crusher", title: "Task Crusher", description: "Complete 5 different tasks", icon: "check", category: "tasks", targetValue: 5 },
 ] as const;
 
 export function calculateAchievements({

@@ -15,6 +15,8 @@ import {
   Coffee,
   Flame,
   Headphones,
+  Lock,
+  Maximize2,
   Minimize2,
   Pause,
   Play,
@@ -32,10 +34,9 @@ import { getModePalette } from "../theme/colors";
 import { FONTS } from "../theme/typography";
 import { AMBIENT_PRESETS } from "../lib/sound";
 import { TIMER_PRESETS } from "../constants/kairos";
-import { TreeSvg, getTreeStageLabel } from "../components/TreeSvg";
 import type { Settings, TimerMode } from "../types/kairos";
 
-const RING_SIZE = 258;
+const RING_SIZE = 256;
 const STROKE_WIDTH = 9;
 const RADIUS = (RING_SIZE - STROKE_WIDTH) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
@@ -125,69 +126,97 @@ export function TimerScreen() {
     (t) => t.id === (intention.taskId || activeTaskId)
   );
 
-  // Minimal Zen Mode view
+  // True Landscape Fullscreen Lock Mode (Immersive + Pinned to KairosFlow)
   if (zenMode) {
+    const lockedRunning = timerStatus === "running" && timerMode === "work";
     return (
       <View style={[styles.zenContainer, { backgroundColor: themePalette.bg }]}>
-        <Pressable
-          style={[
-            styles.exitZenBtn,
-            {
-              backgroundColor: themePalette.panel,
-              borderColor: themePalette.border,
-            },
-          ]}
-          onPress={() => setZenMode(false)}
-        >
-          <Minimize2 size={14} color={themePalette.muted} />
-          <Text style={[styles.exitZenText, { color: themePalette.muted }]}>
-            Exit Zen
-          </Text>
-        </Pressable>
-
-        {timerMode === "work" ? (
-          <TreeSvg
-            type={settings.selectedTreeType || "oak"}
-            progress={timerStatus === "idle" ? 0 : progress}
-            size={96}
-          />
-        ) : null}
-
-        <Text style={[styles.zenDigits, { color: themePalette.text }]}>
-          {formatTime(timeLeft, settings.hideSeconds)}
-        </Text>
-
-        <Text style={[styles.timerModeLabel, { color: themePalette.muted }]}>
-          {intention.subject || activeTask?.title || modePalette.label}
-        </Text>
-
-        {timerStatus === "running" && endTime ? (
-          <View style={[styles.deadlineBadge, { backgroundColor: activeSoft }]}>
-            <Text style={[styles.deadlineText, { color: activeAccent }]}>
-              Ends at {formatClockTime(endTime)}
-            </Text>
-          </View>
-        ) : null}
-
-        <View style={[styles.controlsRow, { marginTop: 28 }]}>
-          <Pressable
-            onPress={() => void resetTimer()}
+        {/* Top bar in landscape fullscreen */}
+        <View style={styles.zenTopBar}>
+          <View
             style={[
-              styles.secondaryBtn,
+              styles.zenStatusPill,
               {
                 backgroundColor: themePalette.panel,
                 borderColor: themePalette.border,
               },
             ]}
           >
-            <RotateCcw size={20} color={themePalette.text} />
+            <Lock size={12} color={activeAccent} />
+            <Text style={[styles.zenStatusText, { color: themePalette.muted }]}>
+              {lockedRunning
+                ? settings.strictMode
+                  ? `Strict Focus Locked · ${emergencyPausesRemaining} pauses left`
+                  : "Focus Locked · Pause or End to switch apps"
+                : modePalette.label}
+            </Text>
+          </View>
+
+          {!lockedRunning ? (
+            <Pressable
+              style={[
+                styles.exitZenBtn,
+                {
+                  backgroundColor: themePalette.panel,
+                  borderColor: themePalette.border,
+                },
+              ]}
+              onPress={() => setZenMode(false)}
+            >
+              <Minimize2 size={14} color={themePalette.muted} />
+              <Text style={[styles.exitZenText, { color: themePalette.muted }]}>
+                Exit Fullscreen
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        {/* Centered Landscape Timer */}
+        <View style={styles.zenCenter}>
+          <Text style={[styles.zenDigits, { color: themePalette.text }]}>
+            {formatTime(timeLeft, settings.hideSeconds)}
+          </Text>
+
+          <Text style={[styles.zenSubject, { color: themePalette.muted }]}>
+            {intention.subject || activeTask?.title || modePalette.label}
+            {intention.chapter ? ` · ${intention.chapter}` : ""}
+          </Text>
+
+          {timerStatus === "running" && endTime ? (
+            <View
+              style={[styles.deadlineBadge, { backgroundColor: activeSoft }]}
+            >
+              <Text style={[styles.deadlineText, { color: activeAccent }]}>
+                Ends at {formatClockTime(endTime)}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        {/* Bottom Landscape Controls */}
+        <View style={styles.zenControls}>
+          <Pressable
+            onPress={() => void resetTimer()}
+            style={[
+              styles.zenActionBtn,
+              {
+                backgroundColor: themePalette.panel,
+                borderColor: themePalette.border,
+              },
+            ]}
+          >
+            <RotateCcw size={17} color={themePalette.text} />
+            <Text style={[styles.zenActionLabel, { color: themePalette.text }]}>
+              End
+            </Text>
           </Pressable>
+
           <Pressable
             onPress={() =>
               timerStatus === "running" ? void pauseTimer() : void startTimer()
             }
             style={[
-              styles.primaryBtn,
+              styles.zenPrimaryBtn,
               {
                 borderColor: activeAccent,
                 backgroundColor:
@@ -196,14 +225,28 @@ export function TimerScreen() {
             ]}
           >
             {timerStatus === "running" ? (
-              <Pause size={26} color={activeAccent} fill={activeAccent} />
+              <>
+                <Pause size={18} color={activeAccent} fill={activeAccent} />
+                <Text style={[styles.zenPrimaryLabel, { color: activeAccent }]}>
+                  Pause
+                </Text>
+              </>
             ) : (
-              <Play
-                size={26}
-                color={themePalette.accentText}
-                fill={themePalette.accentText}
-                style={{ marginLeft: 3 }}
-              />
+              <>
+                <Play
+                  size={18}
+                  color={themePalette.accentText}
+                  fill={themePalette.accentText}
+                />
+                <Text
+                  style={[
+                    styles.zenPrimaryLabel,
+                    { color: themePalette.accentText },
+                  ]}
+                >
+                  Resume
+                </Text>
+              </>
             )}
           </Pressable>
         </View>
@@ -213,16 +256,16 @@ export function TimerScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: themePalette.bg }]}>
-      {/* Subtle Zen Radial Top Glow matching Web globals.css */}
+      {/* Subtle Zen Radial Top Glow matching Website globals.css */}
       <View style={styles.glowBg} pointerEvents="none">
-        <Svg width="100%" height={260}>
+        <Svg width="100%" height={240}>
           <Defs>
             <RadialGradient id="topGlow" cx="50%" cy="15%" r="65%">
               <Stop offset="0%" stopColor={activeAccent} stopOpacity="0.14" />
               <Stop offset="100%" stopColor={activeAccent} stopOpacity="0" />
             </RadialGradient>
           </Defs>
-          <Rect x="0" y="0" width="100%" height="260" fill="url(#topGlow)" />
+          <Rect x="0" y="0" width="100%" height="240" fill="url(#topGlow)" />
         </Svg>
       </View>
 
@@ -231,7 +274,7 @@ export function TimerScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        {/* Top Status Strip: Daily Goal + Streak + Strict Toggle */}
+        {/* Top Status Strip: Daily Goal + Streak */}
         <View style={styles.topStrip}>
           <View
             style={[
@@ -276,40 +319,6 @@ export function TimerScreen() {
               {streaks.currentStreak}d
             </Text>
           </View>
-
-          <Pressable
-            disabled={isStrictLocked}
-            onPress={() =>
-              updateSettings({ strictMode: !settings.strictMode })
-            }
-            style={[
-              styles.streakPill,
-              {
-                backgroundColor: settings.strictMode
-                  ? "rgba(217, 107, 107, 0.16)"
-                  : themePalette.panel,
-                borderColor: settings.strictMode
-                  ? "rgba(217, 107, 107, 0.45)"
-                  : themePalette.border,
-              },
-            ]}
-          >
-            <Shield
-              size={14}
-              color={settings.strictMode ? "#fca5a5" : themePalette.muted}
-            />
-            <Text
-              style={[
-                styles.streakText,
-                {
-                  color: settings.strictMode ? "#fca5a5" : themePalette.muted,
-                  fontSize: 12,
-                },
-              ]}
-            >
-              {settings.strictMode ? "Strict" : "Normal"}
-            </Text>
-          </Pressable>
         </View>
 
         {/* Mode Selector Tabs */}
@@ -350,7 +359,7 @@ export function TimerScreen() {
           })}
         </View>
 
-        {/* Main Circular Progress Timer + Growing Tree */}
+        {/* Ultra-Minimal Website Circular Progress Ring (No Forest Tree) */}
         <View style={styles.ringWrapper}>
           <Svg width={RING_SIZE} height={RING_SIZE}>
             <Circle
@@ -377,14 +386,6 @@ export function TimerScreen() {
           </Svg>
 
           <View style={styles.ringCenter}>
-            {timerMode === "work" ? (
-              <TreeSvg
-                type={settings.selectedTreeType || "oak"}
-                progress={timerStatus === "idle" ? 0 : progress}
-                size={64}
-              />
-            ) : null}
-
             <Text style={[styles.timerDigits, { color: themePalette.text }]}>
               {formatTime(timeLeft, settings.hideSeconds)}
             </Text>
@@ -393,9 +394,7 @@ export function TimerScreen() {
               style={[styles.timerModeLabel, { color: themePalette.muted }]}
             >
               {timerStatus === "running"
-                ? timerMode === "work"
-                  ? getTreeStageLabel(progress).toUpperCase()
-                  : modePalette.label
+                ? modePalette.label
                 : timerStatus === "paused"
                   ? "PAUSED"
                   : `READY · ${modePalette.label}`}
@@ -413,7 +412,7 @@ export function TimerScreen() {
 
             {isStrictLocked ? (
               <Text style={styles.strictHint}>
-                Emergency pauses left: {emergencyPausesRemaining}
+                Strict · {emergencyPausesRemaining} emergency pauses left
               </Text>
             ) : null}
           </View>
@@ -478,6 +477,58 @@ export function TimerScreen() {
             accessibilityLabel="Skip session"
           >
             <SkipForward size={20} color={themePalette.text} />
+          </Pressable>
+        </View>
+
+        {/* Clear Strict Mode + Fullscreen Landscape Lock Action Bar */}
+        <View style={styles.focusActionRow}>
+          <Pressable
+            disabled={isStrictLocked}
+            onPress={() =>
+              updateSettings({ strictMode: !settings.strictMode })
+            }
+            style={[
+              styles.focusActionBtn,
+              {
+                backgroundColor: settings.strictMode
+                  ? "rgba(217, 107, 107, 0.14)"
+                  : themePalette.panel,
+                borderColor: settings.strictMode
+                  ? "rgba(217, 107, 107, 0.45)"
+                  : themePalette.border,
+              },
+            ]}
+          >
+            <Shield
+              size={15}
+              color={settings.strictMode ? "#fca5a5" : themePalette.muted}
+            />
+            <Text
+              style={[
+                styles.focusActionText,
+                {
+                  color: settings.strictMode ? "#fca5a5" : themePalette.text,
+                },
+              ]}
+            >
+              Strict Mode: {settings.strictMode ? "ON" : "OFF"}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => setZenMode(true)}
+            style={[
+              styles.focusActionBtn,
+              {
+                backgroundColor: themePalette.panel,
+                borderColor: themePalette.border,
+              },
+            ]}
+          >
+            <Maximize2 size={15} color={activeAccent} />
+            <Text style={[styles.focusActionText, { color: themePalette.text }]}>
+              Fullscreen Lock
+            </Text>
           </Pressable>
         </View>
 
@@ -625,7 +676,7 @@ export function TimerScreen() {
             <View style={styles.cardTitleRow}>
               <Headphones size={15} color={activeAccent} />
               <Text style={[styles.cardTitle, { color: themePalette.text }]}>
-                Ambient Studio
+                Ambient Sound
               </Text>
             </View>
             <Pressable
@@ -711,7 +762,7 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    height: 260,
+    height: 240,
   },
   content: {
     paddingHorizontal: 18,
@@ -721,14 +772,26 @@ const styles = StyleSheet.create({
   },
   zenContainer: {
     flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
+    justifyContent: "space-between",
+    paddingHorizontal: 28,
+    paddingVertical: 18,
   },
+  zenTopBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  zenStatusPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  zenStatusText: { fontSize: 12, fontFamily: FONTS.medium },
   exitZenBtn: {
-    position: "absolute",
-    top: 18,
-    right: 20,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
@@ -738,13 +801,49 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   exitZenText: { fontSize: 12, fontFamily: FONTS.semiBold },
+  zenCenter: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
   zenDigits: {
-    fontSize: 72,
+    fontSize: 96,
     fontFamily: FONTS.bold,
     fontVariant: ["tabular-nums"],
-    letterSpacing: -2,
-    marginTop: 12,
+    letterSpacing: -3,
+    lineHeight: 102,
   },
+  zenSubject: {
+    marginTop: 4,
+    fontSize: 14,
+    fontFamily: FONTS.medium,
+    letterSpacing: 0.6,
+  },
+  zenControls: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 14,
+  },
+  zenActionBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  zenActionLabel: { fontSize: 14, fontFamily: FONTS.semiBold },
+  zenPrimaryBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 28,
+    paddingVertical: 12,
+    borderRadius: 14,
+    borderWidth: 2,
+  },
+  zenPrimaryLabel: { fontSize: 14, fontFamily: FONTS.bold },
   topStrip: { flexDirection: "row", alignItems: "center", gap: 8 },
   goalPill: {
     flex: 1,
@@ -768,7 +867,7 @@ const styles = StyleSheet.create({
     gap: 5,
     borderWidth: 1,
     borderRadius: 14,
-    paddingHorizontal: 11,
+    paddingHorizontal: 12,
     paddingVertical: 12,
   },
   streakText: { fontSize: 13, fontFamily: FONTS.bold },
@@ -788,7 +887,7 @@ const styles = StyleSheet.create({
   ringWrapper: {
     alignItems: "center",
     justifyContent: "center",
-    marginVertical: 4,
+    marginVertical: 6,
   },
   ringCenter: {
     position: "absolute",
@@ -796,26 +895,26 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   timerDigits: {
-    fontSize: 48,
+    fontSize: 56,
     fontFamily: FONTS.bold,
     fontVariant: ["tabular-nums"],
     letterSpacing: -1.5,
   },
   timerModeLabel: {
-    marginTop: 2,
-    fontSize: 10,
+    marginTop: 4,
+    fontSize: 11,
     fontFamily: FONTS.bold,
-    letterSpacing: 1.5,
+    letterSpacing: 1.6,
   },
   deadlineBadge: {
-    marginTop: 6,
-    paddingHorizontal: 10,
+    marginTop: 8,
+    paddingHorizontal: 11,
     paddingVertical: 3,
     borderRadius: 999,
   },
   deadlineText: { fontSize: 11, fontFamily: FONTS.semiBold },
   strictHint: {
-    marginTop: 4,
+    marginTop: 6,
     fontSize: 10,
     color: "#fca5a5",
     fontFamily: FONTS.semiBold,
@@ -827,22 +926,37 @@ const styles = StyleSheet.create({
     gap: 24,
   },
   primaryBtn: {
-    width: 74,
-    height: 74,
-    borderRadius: 37,
+    width: 76,
+    height: 76,
+    borderRadius: 38,
     borderWidth: 2.5,
     alignItems: "center",
     justifyContent: "center",
   },
   secondaryBtn: {
-    width: 50,
-    height: 50,
-    borderRadius: 15,
+    width: 52,
+    height: 52,
+    borderRadius: 16,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
   },
   pressed: { opacity: 0.78, transform: [{ scale: 0.96 }] },
+  focusActionRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  focusActionBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+    paddingVertical: 11,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  focusActionText: { fontSize: 12.5, fontFamily: FONTS.semiBold },
   card: { borderWidth: 1, borderRadius: 20, padding: 15 },
   cardHeader: {
     flexDirection: "row",

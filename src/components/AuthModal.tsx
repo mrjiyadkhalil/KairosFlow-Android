@@ -241,7 +241,7 @@ export function ClerkAuthModal({
               <View style={{ gap: 14 }}>
                 <Text style={styles.subtitle}>
                   Sign in with your mrjiyadkhalil.me account to sync sessions,
-                  tasks, forest trees, and stats across Web, Windows, and Android.
+                  tasks, and stats across Web, Windows, and Android.
                 </Text>
 
                 <Pressable

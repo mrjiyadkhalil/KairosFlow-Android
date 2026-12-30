@@ -19,7 +19,6 @@ import {
   Volume2,
 } from "lucide-react-native";
 import { useKairos, type SyncUserIdentity } from "../context/KairosContext";
-import { COLOR_PALETTES } from "../constants/kairos";
 import { FONTS } from "../theme/typography";
 
 interface SettingsScreenProps {
@@ -219,7 +218,7 @@ export function SettingsScreen({
           <View style={{ gap: 10 }}>
             <Text style={[styles.rowDesc, { color: palette.muted }]}>
               Sign in with Google or Email to sync your Pomodoro stats, tasks,
-              and focus forest with the Web &amp; Windows app.
+              and sessions with the Web &amp; Windows app.
             </Text>
             <Pressable
               style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
@@ -238,7 +237,7 @@ export function SettingsScreen({
         )}
       </View>
 
-      {/* Appearance: Theme & 6 Color Palettes */}
+      {/* Appearance: Website Warm Charcoal Dark / Warm Paper Light */}
       <View
         style={[
           styles.panel,
@@ -248,51 +247,23 @@ export function SettingsScreen({
         <View style={styles.titleRow}>
           <Palette size={16} color={palette.accent} />
           <Text style={[styles.panelTitle, { color: palette.text }]}>
-            Appearance &amp; Theme
+            Appearance
           </Text>
         </View>
         <ToggleRow
           label="Dark Mode"
-          description="Warm Charcoal Dark vs Warm Paper Light"
+          description="Warm Charcoal Dark (#121210) vs Warm Paper Light (#f6f3ec)"
           value={settings.theme === "dark"}
           textColor={palette.text}
           mutedColor={palette.muted}
           accentColor={palette.accent}
           onValueChange={(dark) =>
-            updateSettings({ theme: dark ? "dark" : "light" })
+            updateSettings({
+              theme: dark ? "dark" : "light",
+              colorPalette: "warm-amber",
+            })
           }
         />
-        <View style={styles.paletteGrid}>
-          {COLOR_PALETTES.map((p) => {
-            const selected = settings.colorPalette === p.id;
-            return (
-              <Pressable
-                key={p.id}
-                onPress={() => updateSettings({ colorPalette: p.id })}
-                style={[
-                  styles.paletteChip,
-                  {
-                    backgroundColor: palette.card,
-                    borderColor: selected ? p.swatch : palette.border,
-                  },
-                ]}
-              >
-                <View
-                  style={[styles.swatchDot, { backgroundColor: p.swatch }]}
-                />
-                <Text
-                  style={[
-                    styles.paletteName,
-                    { color: selected ? palette.text : palette.muted },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {p.name}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
       </View>
 
       {/* Timer Durations */}
@@ -372,8 +343,17 @@ export function SettingsScreen({
           </Text>
         </View>
         <ToggleRow
+          label="Auto Fullscreen Landscape on Focus"
+          description="Automatically rotate landscape & pin app when focus starts"
+          value={settings.autoZenMode}
+          textColor={palette.text}
+          mutedColor={palette.muted}
+          accentColor={palette.accent}
+          onValueChange={(v) => updateSettings({ autoZenMode: v })}
+        />
+        <ToggleRow
           label="Strict Mode"
-          description="Lock mode/tree during focus & require typing END to quit"
+          description="Require permission to pause & type END to quit early"
           value={settings.strictMode}
           textColor={palette.text}
           mutedColor={palette.muted}

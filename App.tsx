@@ -20,7 +20,6 @@ import {
   Settings as SettingsIcon,
   Sun,
   Timer as TimerIcon,
-  Trees,
 } from "lucide-react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { clerkTokenCache } from "./src/lib/clerkTokenCache";
@@ -30,16 +29,16 @@ import {
   type SyncUserIdentity,
 } from "./src/context/KairosContext";
 import { TimerScreen } from "./src/screens/TimerScreen";
-import { ForestScreen } from "./src/screens/ForestScreen";
 import { StatsScreen } from "./src/screens/StatsScreen";
 import { TasksScreen } from "./src/screens/TasksScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { ClerkAuthModal } from "./src/components/AuthModal";
 import { AwayReturnModal } from "./src/components/AwayReturnModal";
 import { StrictEndModal } from "./src/components/StrictEndModal";
+import { StrictPauseModal } from "./src/components/StrictPauseModal";
 import { FONTS } from "./src/theme/typography";
 
-type TabId = "timer" | "forest" | "stats" | "tasks" | "settings";
+type TabId = "timer" | "stats" | "tasks" | "settings";
 
 const CLERK_PUBLISHABLE_KEY =
   process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY || "";
@@ -80,6 +79,10 @@ function KairosShell({
     updateSettings,
     strictEndModalOpen,
     setStrictEndModalOpen,
+    strictPauseModalOpen,
+    setStrictPauseModalOpen,
+    emergencyPausesRemaining,
+    pauseTimer,
     resetTimer,
     pendingAwayPrompt,
     resolveAwayPrompt,
@@ -90,8 +93,6 @@ function KairosShell({
     switch (id) {
       case "timer":
         return <TimerIcon size={size} color={color} strokeWidth={2.1} />;
-      case "forest":
-        return <Trees size={size} color={color} strokeWidth={2.1} />;
       case "stats":
         return <BarChart3 size={size} color={color} strokeWidth={2.1} />;
       case "tasks":
@@ -103,7 +104,6 @@ function KairosShell({
 
   const tabs: { id: TabId; label: string }[] = [
     { id: "timer", label: "Timer" },
-    { id: "forest", label: "Forest" },
     { id: "stats", label: "Analytics" },
     { id: "tasks", label: "Tasks" },
     { id: "settings", label: "Settings" },
@@ -112,11 +112,14 @@ function KairosShell({
   return (
     <SafeAreaView
       style={[styles.safe, { backgroundColor: palette.bg }]}
-      edges={["top", "bottom"]}
+      edges={zenMode ? [] : ["top", "bottom"]}
     >
-      <StatusBar style={settings.theme === "dark" ? "light" : "dark"} />
+      <StatusBar
+        style={settings.theme === "dark" ? "light" : "dark"}
+        hidden={zenMode}
+      />
 
-      {/* Header (hidden in Zen Mode) */}
+      {/* Header (hidden in Fullscreen Focus Mode) */}
       {!zenMode ? (
         <View style={[styles.header, { borderBottomColor: palette.border }]}>
           <View style={styles.brandRow}>
@@ -140,7 +143,7 @@ function KairosShell({
                     borderColor: palette.border,
                   },
                 ]}
-                accessibilityLabel="Enter Zen Mode"
+                accessibilityLabel="Enter Fullscreen Focus"
               >
                 <Maximize2 size={16} color={palette.muted} />
               </Pressable>
@@ -209,7 +212,6 @@ function KairosShell({
       {/* Main Screen */}
       <View style={styles.body}>
         {activeTab === "timer" && <TimerScreen />}
-        {activeTab === "forest" && <ForestScreen />}
         {activeTab === "stats" && <StatsScreen />}
         {activeTab === "tasks" && <TasksScreen />}
         {activeTab === "settings" && (
@@ -221,7 +223,7 @@ function KairosShell({
         )}
       </View>
 
-      {/* Bottom Tab Bar (hidden in Zen Mode) */}
+      {/* Bottom Tab Bar (hidden in Fullscreen Focus Mode) */}
       {!zenMode ? (
         <View
           style={[
@@ -282,6 +284,17 @@ function KairosShell({
         visible={Boolean(pendingAwayPrompt)}
         durationSeconds={pendingAwayPrompt?.durationSeconds || 0}
         onResolve={resolveAwayPrompt}
+      />
+
+      <StrictPauseModal
+        visible={strictPauseModalOpen}
+        pausesRemaining={emergencyPausesRemaining}
+        maxPauses={settings.strictEmergencyPauses}
+        onCancel={() => setStrictPauseModalOpen(false)}
+        onConfirmPause={(reason) => {
+          setStrictPauseModalOpen(false);
+          void pauseTimer(reason, true);
+        }}
       />
 
       <StrictEndModal
@@ -397,7 +410,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   tabIconWrap: {
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     paddingVertical: 4,
     borderRadius: 12,
   },

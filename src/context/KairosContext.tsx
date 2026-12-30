@@ -7,8 +7,12 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { AppState, type AppStateStatus } from "react-native";
+import { AppState, BackHandler, type AppStateStatus } from "react-native";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
+import {
+  enterFullscreenFocus,
+  exitFullscreenFocus,
+} from "../lib/focusLock";
 import {
   DEFAULT_SETTINGS,
   type AchievementProgress,
@@ -132,6 +136,8 @@ interface KairosContextValue {
   setZenMode: (val: boolean) => void;
   strictEndModalOpen: boolean;
   setStrictEndModalOpen: (val: boolean) => void;
+  strictPauseModalOpen: boolean;
+  setStrictPauseModalOpen: (val: boolean) => void;
   pendingAwayPrompt: PendingAwayPrompt | null;
   resolveAwayPrompt: (reason: AwayReason) => void;
   // Derived analytics
@@ -146,7 +152,7 @@ interface KairosContextValue {
   lastSyncedAt: string | null;
   // Timer actions
   startTimer: () => Promise<void>;
-  pauseTimer: (reason?: string) => Promise<void>;
+  pauseTimer: (reason?: string, force?: boolean) => Promise<void>;
   resetTimer: (force?: boolean) => Promise<void>;
   skipTimer: () => Promise<void>;
   switchMode: (mode: TimerMode) => Promise<void>;
@@ -202,6 +208,7 @@ export function KairosProvider({
   const [ambientPlaying, setAmbientPlaying] = useState(false);
   const [zenMode, setZenMode] = useState(false);
   const [strictEndModalOpen, setStrictEndModalOpen] = useState(false);
+  const [strictPauseModalOpen, setStrictPauseModalOpen] = useState(false);
   const [pendingAwayPrompt, setPendingAwayPrompt] =
     useState<PendingAwayPrompt | null>(null);
   const [emergencyPausesUsed, setEmergencyPausesUsed] = useState(0);
@@ -418,7 +425,7 @@ export function KairosProvider({
         const nowGoalMet = prevMins + durationMinutes >= s.dailyGoalMinutes;
         if (!prevGoalMet && nowGoalMet && s.notificationsEnabled && s.notifyOnDailyGoal) {
           void sendMilestoneNotification(
-            "Daily Focus Goal Reached! 🎯",
+            "Daily Focus Goal Reached",
             `You've hit ${prevMins + durationMinutes} minutes of focus today.`
           );
         }
@@ -515,6 +522,10 @@ export function KairosProvider({
       setTotalSeconds(m.totalSeconds);
       setTimeLeft(m.timeLeft);
       setEndTime(m.endTime);
+      if (m.status !== "running") {
+        setZenMode(false);
+        void exitFullscreenFocus();
+      }
       persistTimer();
     },
     [persistTimer, queueCloudSync]
@@ -647,6 +658,32 @@ export function KairosProvider({
     const interval = setInterval(tick, 500);
     return () => clearInterval(interval);
   }, [timerStatus, endTime, finalizeTimerCompletion]);
+
+  // True Fullscreen + Auto Landscape + Android Screen Pinning (Lock Task)
+  useEffect(() => {
+    if (zenMode) {
+      const shouldPin = timerStatus === "running" && timerMode === "work";
+      void enterFullscreenFocus(shouldPin);
+    } else {
+      void exitFullscreenFocus();
+    }
+  }, [zenMode, timerStatus, timerMode]);
+
+  // Block Android hardware Back button while locked in Fullscreen Focus
+  useEffect(() => {
+    if (!zenMode) return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (timerStatus === "running" && timerMode === "work") {
+        if (settingsRef.current.strictMode) {
+          setStrictPauseModalOpen(true);
+        }
+        return true;
+      }
+      setZenMode(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [zenMode, timerStatus, timerMode]);
 
   // Keep screen awake when running if enabled in settings
   useEffect(() => {
@@ -879,14 +916,23 @@ export function KairosProvider({
     setTimeLeft(m.timeLeft);
     setEndTime(deadline);
     setTimerStatus("running");
+    if (m.mode === "work" && s.autoZenMode) {
+      setZenMode(true);
+    }
     persistTimer();
   }, [persistTimer]);
 
   const pauseTimer = useCallback(
-    async (reason?: string) => {
+    async (reason?: string, force = false) => {
       const m = timerMetaRef.current;
       const s = settingsRef.current;
       if (m.status !== "running" || !m.endTime) return;
+
+      // Require explicit permission modal when pausing in Strict Mode
+      if (m.mode === "work" && s.strictMode && !force) {
+        setStrictPauseModalOpen(true);
+        return;
+      }
 
       triggerTapHaptic();
       const remaining = Math.max(1, Math.ceil((m.endTime - Date.now()) / 1000));
@@ -922,6 +968,8 @@ export function KairosProvider({
       setTimerStatus("paused");
       setTimeLeft(remaining);
       setEndTime(null);
+      setZenMode(false);
+      void exitFullscreenFocus();
       persistTimer();
     },
     [ambientPlaying, persistTimer]
@@ -1395,6 +1443,8 @@ export function KairosProvider({
     setZenMode,
     strictEndModalOpen,
     setStrictEndModalOpen,
+    strictPauseModalOpen,
+    setStrictPauseModalOpen,
     pendingAwayPrompt,
     resolveAwayPrompt,
     dailyGoal,
