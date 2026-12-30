@@ -80,6 +80,8 @@ import {
   isFirebaseConfigured,
   pushCloudUserData,
 } from "../lib/firebase";
+import { resolvePalette, type PaletteTokens } from "../constants/kairos";
+import type { AwayReason } from "../types/kairos";
 
 export interface SyncUserIdentity {
   id: string;
@@ -87,9 +89,23 @@ export interface SyncUserIdentity {
   photoURL: string;
 }
 
+export interface PendingAwayPrompt {
+  eventId: string;
+  durationSeconds: number;
+}
+
+export interface HonestStatsSummary {
+  purityPercent: number | null;
+  totalAwaySeconds: number;
+  necessarySeconds: number;
+  unnecessarySeconds: number;
+  distractionCount: number;
+}
+
 interface KairosContextValue {
   hydrated: boolean;
   settings: Settings;
+  palette: PaletteTokens;
   stats: DailyStatsMap;
   sessions: SessionRecord[];
   tasks: TaskItem[];
@@ -103,20 +119,30 @@ interface KairosContextValue {
   totalSeconds: number;
   endTime: number | null;
   ambientPlaying: boolean;
+  isStrictLocked: boolean;
+  emergencyPausesRemaining: number;
+  zenMode: boolean;
+  setZenMode: (val: boolean) => void;
+  strictEndModalOpen: boolean;
+  setStrictEndModalOpen: (val: boolean) => void;
+  pendingAwayPrompt: PendingAwayPrompt | null;
+  resolveAwayPrompt: (reason: AwayReason) => void;
   // Derived analytics
   dailyGoal: DailyGoalProgress;
   streaks: StreakSummary;
   weeklySummary: WeeklyGoalSummary;
   achievements: AchievementProgress[];
+  honestStats: HonestStatsSummary;
   // Sync state
   syncStatus: "offline" | "idle" | "syncing" | "synced" | "error";
   lastSyncedAt: string | null;
   // Timer actions
   startTimer: () => Promise<void>;
   pauseTimer: (reason?: string) => Promise<void>;
-  resetTimer: () => Promise<void>;
+  resetTimer: (force?: boolean) => Promise<void>;
   skipTimer: () => Promise<void>;
   switchMode: (mode: TimerMode) => Promise<void>;
+  applyPreset: (work: number, shortBreak: number, longBreak: number) => void;
   toggleAmbient: () => Promise<void>;
   // Data actions
   updateSettings: (patch: Partial<Settings>) => void;
@@ -165,6 +191,11 @@ export function KairosProvider({
   const [timeLeft, setTimeLeft] = useState(DEFAULT_SETTINGS.workDuration * 60);
   const [endTime, setEndTime] = useState<number | null>(null);
   const [ambientPlaying, setAmbientPlaying] = useState(false);
+  const [zenMode, setZenMode] = useState(false);
+  const [strictEndModalOpen, setStrictEndModalOpen] = useState(false);
+  const [pendingAwayPrompt, setPendingAwayPrompt] =
+    useState<PendingAwayPrompt | null>(null);
+  const [emergencyPausesUsed, setEmergencyPausesUsed] = useState(0);
 
   // Sync status
   const [syncStatus, setSyncStatus] = useState<
@@ -350,7 +381,7 @@ export function KairosProvider({
               ...prevTrees,
               {
                 id: createEventId("tree"),
-                type: "oak",
+                type: s.selectedTreeType || "oak",
                 plantedAt: endedAtIso,
                 duration: durationMinutes,
               },
@@ -659,10 +690,11 @@ export function KairosProvider({
             1,
             Math.round((Date.now() - m.awayStartedAt) / 1000)
           );
+          const awayId = createEventId("away");
           m.awayEvents = [
             ...m.awayEvents,
             {
-              id: createEventId("away"),
+              id: awayId,
               startedAt: new Date(m.awayStartedAt).toISOString(),
               endedAt: new Date().toISOString(),
               durationSeconds: durationSec,
@@ -671,6 +703,9 @@ export function KairosProvider({
             },
           ];
           m.awayStartedAt = null;
+          if (durationSec >= 5) {
+            setPendingAwayPrompt({ eventId: awayId, durationSeconds: durationSec });
+          }
           persistTimer();
         }
 
@@ -804,6 +839,7 @@ export function KairosProvider({
       m.focusedSecondsAccumulated = 0;
       m.awayEvents = [];
       m.emergencyPauses = [];
+      setEmergencyPausesUsed(0);
     }
 
     const deadline = Date.now() + durationToRun * 1000;
@@ -852,6 +888,9 @@ export function KairosProvider({
       m.endTime = null;
 
       if (m.mode === "work" && s.strictMode) {
+        if (m.emergencyPauses.length >= Math.max(0, s.strictEmergencyPauses)) {
+          return;
+        }
         m.emergencyPauses = [
           ...m.emergencyPauses,
           {
@@ -860,6 +899,7 @@ export function KairosProvider({
             reason: reason || "Emergency pause",
           },
         ];
+        setEmergencyPausesUsed(m.emergencyPauses.length);
       }
 
       await cancelScheduledNotification(m.scheduledNotificationId);
@@ -878,9 +918,18 @@ export function KairosProvider({
     [ambientPlaying, persistTimer]
   );
 
-  const resetTimer = useCallback(async () => {
+  const resetTimer = useCallback(async (force = false) => {
     const m = timerMetaRef.current;
     const s = settingsRef.current;
+    if (
+      !force &&
+      s.strictMode &&
+      m.mode === "work" &&
+      (m.status === "running" || m.status === "paused")
+    ) {
+      setStrictEndModalOpen(true);
+      return;
+    }
     triggerTapHaptic();
 
     await cancelScheduledNotification(m.scheduledNotificationId);
@@ -943,6 +992,8 @@ export function KairosProvider({
     setTotalSeconds(freshDuration);
     setTimeLeft(freshDuration);
     setEndTime(null);
+    setEmergencyPausesUsed(0);
+    setZenMode(false);
     persistTimer();
   }, [ambientPlaying, persistTimer, queueCloudSync]);
 
@@ -950,6 +1001,14 @@ export function KairosProvider({
     async (mode: TimerMode) => {
       const m = timerMetaRef.current;
       const s = settingsRef.current;
+      if (
+        s.strictMode &&
+        m.mode === "work" &&
+        (m.status === "running" || m.status === "paused")
+      ) {
+        setStrictEndModalOpen(true);
+        return;
+      }
       triggerTapHaptic();
 
       await cancelScheduledNotification(m.scheduledNotificationId);
@@ -1167,6 +1226,75 @@ export function KairosProvider({
     [queueCloudSync]
   );
 
+  const resolveAwayPrompt = useCallback(
+    (reason: AwayReason) => {
+      if (!pendingAwayPrompt) return;
+      const m = timerMetaRef.current;
+      m.awayEvents = m.awayEvents.map((evt) =>
+        evt.id === pendingAwayPrompt.eventId ? { ...evt, reason } : evt
+      );
+      setPendingAwayPrompt(null);
+      persistTimer();
+    },
+    [pendingAwayPrompt, persistTimer]
+  );
+
+  const applyPreset = useCallback(
+    (work: number, shortBreak: number, longBreak: number) => {
+      updateSettings({
+        workDuration: work,
+        shortDuration: shortBreak,
+        longDuration: longBreak,
+      });
+    },
+    [updateSettings]
+  );
+
+  const palette = useMemo(
+    () => resolvePalette(settings.colorPalette, settings.theme),
+    [settings.colorPalette, settings.theme]
+  );
+
+  const isStrictLocked =
+    settings.strictMode &&
+    timerMode === "work" &&
+    (timerStatus === "running" || timerStatus === "paused");
+
+  const emergencyPausesRemaining = Math.max(
+    0,
+    (settings.strictEmergencyPauses || 0) - emergencyPausesUsed
+  );
+
+  const honestStats = useMemo<HonestStatsSummary>(() => {
+    let totalFocusedSeconds = 0;
+    let totalAwaySeconds = 0;
+    let necessarySeconds = 0;
+    let unnecessarySeconds = 0;
+    let distractionCount = 0;
+
+    for (const s of sessions) {
+      totalFocusedSeconds += s.focusedSeconds || 0;
+      for (const ev of s.awayEvents || []) {
+        distractionCount += 1;
+        totalAwaySeconds += ev.durationSeconds || 0;
+        if (ev.reason === "necessary") necessarySeconds += ev.durationSeconds || 0;
+        else if (ev.reason === "unnecessary") unnecessarySeconds += ev.durationSeconds || 0;
+      }
+    }
+
+    const total = totalFocusedSeconds + totalAwaySeconds;
+    const purityPercent =
+      total > 0 ? Math.round((totalFocusedSeconds / total) * 1000) / 10 : null;
+
+    return {
+      purityPercent,
+      totalAwaySeconds,
+      necessarySeconds,
+      unnecessarySeconds,
+      distractionCount,
+    };
+  }, [sessions]);
+
   // Derived analytics
   const dailyGoal = useMemo(
     () =>
@@ -1196,6 +1324,7 @@ export function KairosProvider({
   const value: KairosContextValue = {
     hydrated,
     settings,
+    palette,
     stats,
     sessions,
     tasks,
@@ -1208,10 +1337,19 @@ export function KairosProvider({
     totalSeconds,
     endTime,
     ambientPlaying,
+    isStrictLocked,
+    emergencyPausesRemaining,
+    zenMode,
+    setZenMode,
+    strictEndModalOpen,
+    setStrictEndModalOpen,
+    pendingAwayPrompt,
+    resolveAwayPrompt,
     dailyGoal,
     streaks,
     weeklySummary,
     achievements,
+    honestStats,
     syncStatus,
     lastSyncedAt,
     startTimer,
@@ -1219,6 +1357,7 @@ export function KairosProvider({
     resetTimer,
     skipTimer,
     switchMode,
+    applyPreset,
     toggleAmbient,
     updateSettings,
     updateIntention,

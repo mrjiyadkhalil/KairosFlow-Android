@@ -1,5 +1,13 @@
 export type TimerMode = "work" | "short" | "long";
 export type TimerStatus = "idle" | "running" | "paused";
+export type TreeTypeId = "oak" | "sakura" | "pine" | "maple" | "bonsai";
+export type ColorPaletteId =
+  | "warm-amber"
+  | "forest-sage"
+  | "nordic-blue"
+  | "soft-lavender"
+  | "espresso"
+  | "monochrome-ink";
 export type SessionStatus =
   | "completed"
   | "skipped"
@@ -88,6 +96,8 @@ export interface Settings {
   autoStartWork: boolean;
   enableSound: boolean;
   theme: "dark" | "light";
+  colorPalette: ColorPaletteId;
+  selectedTreeType: TreeTypeId;
   musicAutoPlay: boolean;
   musicAutoPause: boolean;
   musicVolume: number;
@@ -115,6 +125,8 @@ export const DEFAULT_SETTINGS: Settings = {
   autoStartWork: false,
   enableSound: true,
   theme: "dark",
+  colorPalette: "warm-amber",
+  selectedTreeType: "oak",
   musicAutoPlay: false,
   musicAutoPause: true,
   musicVolume: 50,

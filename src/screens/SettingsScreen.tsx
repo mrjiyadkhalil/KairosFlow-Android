@@ -1,22 +1,20 @@
-import React, { useState } from "react";
+import React from "react";
 import {
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { useKairos, type SyncUserIdentity } from "../context/KairosContext";
-import { COLORS } from "../theme/colors";
-import { isFirebaseConfigured } from "../lib/firebase";
+import { COLOR_PALETTES } from "../constants/kairos";
 
 interface SettingsScreenProps {
   syncUser: SyncUserIdentity | null;
   clerkEnabled: boolean;
-  onSignInWithPassword?: (email: string, password: string) => Promise<string | null>;
-  onSignOut?: () => Promise<void>;
+  onOpenAuth: () => void;
 }
 
 function DurationRow({
@@ -26,6 +24,10 @@ function DurationRow({
   min,
   max,
   unit = "min",
+  textColor,
+  accentColor,
+  cardBg,
+  borderColor,
   onChange,
 }: {
   label: string;
@@ -34,26 +36,30 @@ function DurationRow({
   min: number;
   max: number;
   unit?: string;
+  textColor: string;
+  accentColor: string;
+  cardBg: string;
+  borderColor: string;
   onChange: (next: number) => void;
 }) {
   return (
     <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
+      <Text style={[styles.rowLabel, { color: textColor }]}>{label}</Text>
       <View style={styles.stepper}>
         <Pressable
-          style={styles.stepBtn}
+          style={[styles.stepBtn, { backgroundColor: cardBg, borderColor }]}
           onPress={() => onChange(Math.max(min, value - step))}
         >
-          <Text style={styles.stepBtnText}>−</Text>
+          <Text style={[styles.stepBtnText, { color: textColor }]}>−</Text>
         </Pressable>
-        <Text style={styles.stepVal}>
+        <Text style={[styles.stepVal, { color: accentColor }]}>
           {value} {unit}
         </Text>
         <Pressable
-          style={styles.stepBtn}
+          style={[styles.stepBtn, { backgroundColor: cardBg, borderColor }]}
           onPress={() => onChange(Math.min(max, value + step))}
         >
-          <Text style={styles.stepBtnText}>+</Text>
+          <Text style={[styles.stepBtnText, { color: textColor }]}>+</Text>
         </Pressable>
       </View>
     </View>
@@ -64,29 +70,37 @@ function ToggleRow({
   label,
   description,
   value,
+  textColor,
+  mutedColor,
+  accentColor,
   onValueChange,
 }: {
   label: string;
   description?: string;
   value: boolean;
+  textColor: string;
+  mutedColor: string;
+  accentColor: string;
   onValueChange: (val: boolean) => void;
 }) {
   return (
     <View style={styles.row}>
       <View style={{ flex: 1, paddingRight: 12 }}>
-        <Text style={styles.rowLabel}>{label}</Text>
+        <Text style={[styles.rowLabel, { color: textColor }]}>{label}</Text>
         {description ? (
-          <Text style={styles.rowDesc}>{description}</Text>
+          <Text style={[styles.rowDesc, { color: mutedColor }]}>
+            {description}
+          </Text>
         ) : null}
       </View>
       <Switch
         value={value}
         onValueChange={onValueChange}
         trackColor={{
-          false: "rgba(234, 230, 223, 0.14)",
-          true: "rgba(201, 162, 107, 0.55)",
+          false: "rgba(152, 147, 138, 0.22)",
+          true: accentColor,
         }}
-        thumbColor={value ? COLORS.accentWork : COLORS.textMuted}
+        thumbColor="#ffffff"
       />
     </View>
   );
@@ -95,48 +109,64 @@ function ToggleRow({
 export function SettingsScreen({
   syncUser,
   clerkEnabled,
-  onSignInWithPassword,
-  onSignOut,
+  onOpenAuth,
 }: SettingsScreenProps) {
-  const { settings, updateSettings, syncStatus, lastSyncedAt, triggerCloudSync } =
-    useKairos();
+  const {
+    settings,
+    palette,
+    stats,
+    sessions,
+    tasks,
+    updateSettings,
+    syncStatus,
+    lastSyncedAt,
+    triggerCloudSync,
+  } = useKairos();
 
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [authBusy, setAuthBusy] = useState(false);
-
-  const handleSignIn = async () => {
-    if (!onSignInWithPassword || !email.trim() || !password) return;
-    setAuthBusy(true);
-    setAuthError(null);
-    const err = await onSignInWithPassword(email.trim(), password);
-    setAuthBusy(false);
-    if (err) {
-      setAuthError(err);
-    } else {
-      setPassword("");
-    }
+  const handleExportBackup = async () => {
+    const payload = JSON.stringify(
+      {
+        app: "KairosFlow-Android",
+        exportedAt: new Date().toISOString(),
+        settings,
+        stats,
+        sessions,
+        tasks,
+      },
+      null,
+      2
+    );
+    await Share.share({
+      title: "KairosFlow Backup JSON",
+      message: payload,
+    });
   };
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: palette.bg }]}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
       {/* Account & Cloud Sync */}
-      <View style={styles.panel}>
-        <Text style={styles.panelTitle}>Cloud Sync (KairosFlow Web)</Text>
+      <View
+        style={[
+          styles.panel,
+          { backgroundColor: palette.panel, borderColor: palette.border },
+        ]}
+      >
+        <Text style={[styles.panelTitle, { color: palette.text }]}>
+          Account &amp; Cloud Sync
+        </Text>
         {syncUser ? (
           <View style={{ gap: 10 }}>
-            <Text style={styles.accountName}>
-              Signed in as {syncUser.displayName}
+            <Text style={[styles.accountName, { color: palette.text }]}>
+              {syncUser.displayName}
             </Text>
-            <Text style={styles.rowDesc}>
-              Sync status: {syncStatus.toUpperCase()}
+            <Text style={[styles.rowDesc, { color: "#86efac" }]}>
+              ✓ Connected to mrjiyadkhalil.me · {syncStatus.toUpperCase()}
               {lastSyncedAt
-                ? ` · Last synced ${new Date(lastSyncedAt).toLocaleTimeString([], {
+                ? ` · ${new Date(lastSyncedAt).toLocaleTimeString([], {
                     hour: "numeric",
                     minute: "2-digit",
                   })}`
@@ -144,77 +174,130 @@ export function SettingsScreen({
             </Text>
             <View style={styles.accountActions}>
               <Pressable
-                style={styles.primaryActionBtn}
+                style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
                 onPress={() => void triggerCloudSync()}
               >
-                <Text style={styles.primaryActionText}>Sync Now</Text>
-              </Pressable>
-              {onSignOut ? (
-                <Pressable
-                  style={styles.secondaryActionBtn}
-                  onPress={() => void onSignOut()}
+                <Text
+                  style={[styles.primaryBtnText, { color: palette.accentText }]}
                 >
-                  <Text style={styles.secondaryActionText}>Sign Out</Text>
-                </Pressable>
-              ) : null}
+                  Sync Now
+                </Text>
+              </Pressable>
+              <Pressable
+                style={[
+                  styles.secondaryBtn,
+                  {
+                    backgroundColor: palette.card,
+                    borderColor: palette.border,
+                  },
+                ]}
+                onPress={onOpenAuth}
+              >
+                <Text
+                  style={[styles.secondaryBtnText, { color: palette.text }]}
+                >
+                  Manage Account
+                </Text>
+              </Pressable>
             </View>
           </View>
-        ) : clerkEnabled ? (
+        ) : (
           <View style={{ gap: 10 }}>
-            <Text style={styles.rowDesc}>
-              Sign in with your KairosFlow account to sync focus stats, sessions,
-              and tasks with the web app.
+            <Text style={[styles.rowDesc, { color: palette.muted }]}>
+              Sign in with Google or Email to sync your Pomodoro stats, tasks,
+              and focus forest with the Web &amp; Windows app.
             </Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Email address"
-              placeholderTextColor={COLORS.textMuted}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              value={email}
-              onChangeText={setEmail}
-            />
-            <TextInput
-              style={styles.input}
-              placeholder="Password"
-              placeholderTextColor={COLORS.textMuted}
-              secureTextEntry
-              value={password}
-              onChangeText={setPassword}
-            />
-            {authError ? (
-              <Text style={{ color: COLORS.danger, fontSize: 12 }}>
-                {authError}
-              </Text>
-            ) : null}
             <Pressable
-              style={styles.primaryActionBtn}
-              onPress={() => void handleSignIn()}
-              disabled={authBusy}
+              style={[styles.primaryBtn, { backgroundColor: palette.accent }]}
+              onPress={onOpenAuth}
+              disabled={!clerkEnabled}
             >
-              <Text style={styles.primaryActionText}>
-                {authBusy ? "Signing in..." : "Sign In & Sync"}
+              <Text
+                style={[styles.primaryBtnText, { color: palette.accentText }]}
+              >
+                {clerkEnabled
+                  ? "Sign In / Create Account"
+                  : "Offline Mode (No Clerk Key)"}
               </Text>
             </Pressable>
           </View>
-        ) : (
-          <Text style={styles.rowDesc}>
-            Running in Offline-First Mode. Add EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY
-            and Firebase keys in .env to enable cloud sync with mrjiyadkhalil.me.
-            {isFirebaseConfigured ? "" : " (Firebase keys not set)"}
-          </Text>
         )}
       </View>
 
+      {/* Appearance: Theme & 6 Color Palettes (Windows Feature) */}
+      <View
+        style={[
+          styles.panel,
+          { backgroundColor: palette.panel, borderColor: palette.border },
+        ]}
+      >
+        <Text style={[styles.panelTitle, { color: palette.text }]}>
+          Appearance &amp; Theme
+        </Text>
+        <ToggleRow
+          label="Dark Mode"
+          description="Switch between Warm Charcoal Dark and Warm Paper Light"
+          value={settings.theme === "dark"}
+          textColor={palette.text}
+          mutedColor={palette.muted}
+          accentColor={palette.accent}
+          onValueChange={(dark) =>
+            updateSettings({ theme: dark ? "dark" : "light" })
+          }
+        />
+        <View style={styles.paletteGrid}>
+          {COLOR_PALETTES.map((p) => {
+            const selected = settings.colorPalette === p.id;
+            return (
+              <Pressable
+                key={p.id}
+                onPress={() => updateSettings({ colorPalette: p.id })}
+                style={[
+                  styles.paletteChip,
+                  {
+                    backgroundColor: palette.card,
+                    borderColor: selected ? p.swatch : palette.border,
+                  },
+                ]}
+              >
+                <View
+                  style={[styles.swatchDot, { backgroundColor: p.swatch }]}
+                />
+                <Text
+                  style={[
+                    styles.paletteName,
+                    { color: selected ? palette.text : palette.muted },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {p.name}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
       {/* Timer Durations */}
-      <View style={styles.panel}>
-        <Text style={styles.panelTitle}>Timer Durations</Text>
+      <View
+        style={[
+          styles.panel,
+          { backgroundColor: palette.panel, borderColor: palette.border },
+        ]}
+      >
+        <Text style={[styles.panelTitle, { color: palette.text }]}>
+          Timer Durations
+        </Text>
         <DurationRow
           label="Focus Duration"
           value={settings.workDuration}
           step={5}
           min={5}
-          max={120}
+          max={180}
+          textColor={palette.text}
+          accentColor={palette.accent}
+          cardBg={palette.card}
+          borderColor={palette.border}
           onChange={(v) => updateSettings({ workDuration: v })}
         />
         <DurationRow
@@ -223,6 +306,10 @@ export function SettingsScreen({
           step={1}
           min={1}
           max={30}
+          textColor={palette.text}
+          accentColor={palette.accent}
+          cardBg={palette.card}
+          borderColor={palette.border}
           onChange={(v) => updateSettings({ shortDuration: v })}
         />
         <DurationRow
@@ -231,6 +318,10 @@ export function SettingsScreen({
           step={5}
           min={5}
           max={60}
+          textColor={palette.text}
+          accentColor={palette.accent}
+          cardBg={palette.card}
+          borderColor={palette.border}
           onChange={(v) => updateSettings({ longDuration: v })}
         />
         <DurationRow
@@ -239,35 +330,53 @@ export function SettingsScreen({
           step={15}
           min={15}
           max={600}
+          textColor={palette.text}
+          accentColor={palette.accent}
+          cardBg={palette.card}
+          borderColor={palette.border}
           onChange={(v) => updateSettings({ dailyGoalMinutes: v })}
         />
       </View>
 
-      {/* Background & Focus Behavior */}
-      <View style={styles.panel}>
-        <Text style={styles.panelTitle}>Background &amp; Focus Behavior</Text>
+      {/* Strict Mode & Distraction Control */}
+      <View
+        style={[
+          styles.panel,
+          { backgroundColor: palette.panel, borderColor: palette.border },
+        ]}
+      >
+        <Text style={[styles.panelTitle, { color: palette.text }]}>
+          Strict Mode &amp; Background Focus
+        </Text>
         <ToggleRow
-          label="Completion Notifications"
-          description="Exact Android alert even when screen is locked or app is closed"
-          value={settings.notificationsEnabled}
-          onValueChange={(v) => updateSettings({ notificationsEnabled: v })}
+          label="Strict Mode"
+          description="Lock mode/tree during focus & require typing END to quit"
+          value={settings.strictMode}
+          textColor={palette.text}
+          mutedColor={palette.muted}
+          accentColor={palette.accent}
+          onValueChange={(v) => updateSettings({ strictMode: v })}
         />
-        <ToggleRow
-          label="Sound & Vibration"
-          description="Haptic feedback and vibration on session completion"
-          value={settings.enableSound}
-          onValueChange={(v) => updateSettings({ enableSound: v })}
-        />
-        <ToggleRow
-          label="Keep Screen Awake"
-          description="Prevent display sleep while timer is running"
-          value={settings.keepAwake}
-          onValueChange={(v) => updateSettings({ keepAwake: v })}
+        <DurationRow
+          label="Emergency Pauses"
+          value={settings.strictEmergencyPauses}
+          step={1}
+          min={0}
+          max={5}
+          unit="max"
+          textColor={palette.text}
+          accentColor={palette.accent}
+          cardBg={palette.card}
+          borderColor={palette.border}
+          onChange={(v) => updateSettings({ strictEmergencyPauses: v })}
         />
         <ToggleRow
           label="Auto-Pause on App Leave"
-          description="Pause focus & log away event if you switch apps"
+          description="Pause & ask Honest Focus Check-In when switching apps"
           value={settings.tabLeaveBehavior === "auto-pause"}
+          textColor={palette.text}
+          mutedColor={palette.muted}
+          accentColor={palette.accent}
           onValueChange={(v) =>
             updateSettings({
               tabLeaveBehavior: v ? "auto-pause" : "keep-running",
@@ -275,159 +384,156 @@ export function SettingsScreen({
           }
         />
         <ToggleRow
+          label="Completion Notifications"
+          description="Exact Android alert even when screen is locked"
+          value={settings.notificationsEnabled}
+          textColor={palette.text}
+          mutedColor={palette.muted}
+          accentColor={palette.accent}
+          onValueChange={(v) => updateSettings({ notificationsEnabled: v })}
+        />
+        <ToggleRow
+          label="Sound & Vibration"
+          value={settings.enableSound}
+          textColor={palette.text}
+          mutedColor={palette.muted}
+          accentColor={palette.accent}
+          onValueChange={(v) => updateSettings({ enableSound: v })}
+        />
+        <ToggleRow
+          label="Keep Screen Awake"
+          value={settings.keepAwake}
+          textColor={palette.text}
+          mutedColor={palette.muted}
+          accentColor={palette.accent}
+          onValueChange={(v) => updateSettings({ keepAwake: v })}
+        />
+        <ToggleRow
           label="Auto-Start Breaks"
           value={settings.autoStartBreaks}
+          textColor={palette.text}
+          mutedColor={palette.muted}
+          accentColor={palette.accent}
           onValueChange={(v) => updateSettings({ autoStartBreaks: v })}
         />
         <ToggleRow
           label="Auto-Start Next Focus"
           value={settings.autoStartWork}
+          textColor={palette.text}
+          mutedColor={palette.muted}
+          accentColor={palette.accent}
           onValueChange={(v) => updateSettings({ autoStartWork: v })}
         />
         <ToggleRow
           label="Hide Seconds (Zen)"
-          description="Show only remaining minutes during focus"
           value={settings.hideSeconds}
+          textColor={palette.text}
+          mutedColor={palette.muted}
+          accentColor={palette.accent}
           onValueChange={(v) => updateSettings({ hideSeconds: v })}
         />
       </View>
 
-      {/* Ambient Audio */}
-      <View style={styles.panel}>
-        <Text style={styles.panelTitle}>Ambient Audio</Text>
+      {/* Ambient Audio & Data Backup */}
+      <View
+        style={[
+          styles.panel,
+          { backgroundColor: palette.panel, borderColor: palette.border },
+        ]}
+      >
+        <Text style={[styles.panelTitle, { color: palette.text }]}>
+          Ambient Audio &amp; Data Backup
+        </Text>
         <DurationRow
-          label="Volume"
+          label="Ambient Volume"
           value={settings.musicVolume}
           step={10}
           min={10}
           max={100}
           unit="%"
+          textColor={palette.text}
+          accentColor={palette.accent}
+          cardBg={palette.card}
+          borderColor={palette.border}
           onChange={(v) => updateSettings({ musicVolume: v })}
         />
-        <ToggleRow
-          label="Auto-Play on Focus"
-          value={settings.musicAutoPlay}
-          onValueChange={(v) => updateSettings({ musicAutoPlay: v })}
-        />
-        <ToggleRow
-          label="Auto-Pause on Break"
-          value={settings.musicAutoPause}
-          onValueChange={(v) => updateSettings({ musicAutoPause: v })}
-        />
+        <Pressable
+          style={[
+            styles.secondaryBtn,
+            { backgroundColor: palette.card, borderColor: palette.border },
+          ]}
+          onPress={() => void handleExportBackup()}
+        >
+          <Text style={[styles.secondaryBtnText, { color: palette.text }]}>
+            📤 Export Focus Data Backup (JSON)
+          </Text>
+        </Pressable>
       </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.bgBase,
-  },
+  container: { flex: 1 },
   content: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 18,
     paddingTop: 14,
     paddingBottom: 32,
-    gap: 16,
+    gap: 14,
   },
   panel: {
-    backgroundColor: COLORS.panelBg,
     borderWidth: 1,
-    borderColor: COLORS.panelBorder,
     borderRadius: 20,
     padding: 16,
     gap: 14,
   },
-  panelTitle: {
-    color: COLORS.textMain,
-    fontSize: 15,
-    fontWeight: "700",
-  },
+  panelTitle: { fontSize: 15, fontWeight: "700" },
   row: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
   },
-  rowLabel: {
-    color: COLORS.textMain,
-    fontSize: 14,
-    fontWeight: "600",
-  },
-  rowDesc: {
-    color: COLORS.textMuted,
-    fontSize: 12,
-    marginTop: 2,
-  },
-  stepper: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
+  rowLabel: { fontSize: 14, fontWeight: "600" },
+  rowDesc: { fontSize: 12, marginTop: 2 },
+  stepper: { flexDirection: "row", alignItems: "center", gap: 10 },
   stepBtn: {
     width: 32,
     height: 32,
     borderRadius: 10,
-    backgroundColor: COLORS.cardBg,
     borderWidth: 1,
-    borderColor: COLORS.cardBorder,
     alignItems: "center",
     justifyContent: "center",
   },
-  stepBtnText: {
-    color: COLORS.textMain,
-    fontSize: 16,
-    fontWeight: "700",
+  stepBtnText: { fontSize: 16, fontWeight: "700" },
+  stepVal: { fontSize: 14, fontWeight: "700", minWidth: 56, textAlign: "center" },
+  accountName: { fontSize: 15, fontWeight: "700" },
+  accountActions: { flexDirection: "row", gap: 10 },
+  primaryBtn: {
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    alignItems: "center",
   },
-  stepVal: {
-    color: COLORS.accentWork,
-    fontSize: 14,
-    fontWeight: "700",
-    minWidth: 56,
-    textAlign: "center",
+  primaryBtnText: { fontWeight: "700", fontSize: 13 },
+  secondaryBtn: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    alignItems: "center",
   },
-  accountName: {
-    color: COLORS.textMain,
-    fontSize: 15,
-    fontWeight: "700",
-  },
-  accountActions: {
+  secondaryBtnText: { fontWeight: "600", fontSize: 13 },
+  paletteGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  paletteChip: {
+    width: "31%",
     flexDirection: "row",
-    gap: 10,
-  },
-  primaryActionBtn: {
-    backgroundColor: COLORS.accentWork,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
     alignItems: "center",
-  },
-  primaryActionText: {
-    color: COLORS.textInvert,
-    fontWeight: "700",
-    fontSize: 13,
-  },
-  secondaryActionBtn: {
-    backgroundColor: COLORS.cardBg,
-    borderWidth: 1,
-    borderColor: COLORS.cardBorder,
+    gap: 6,
+    borderWidth: 1.5,
     borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    alignItems: "center",
+    paddingHorizontal: 8,
+    paddingVertical: 9,
   },
-  secondaryActionText: {
-    color: COLORS.textMain,
-    fontWeight: "600",
-    fontSize: 13,
-  },
-  input: {
-    backgroundColor: COLORS.inputBg,
-    borderWidth: 1,
-    borderColor: COLORS.inputBorder,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    color: COLORS.textMain,
-    fontSize: 14,
-  },
+  swatchDot: { width: 12, height: 12, borderRadius: 6 },
+  paletteName: { fontSize: 11, fontWeight: "600", flex: 1 },
 });

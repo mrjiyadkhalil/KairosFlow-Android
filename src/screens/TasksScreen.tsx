@@ -12,6 +12,7 @@ import { COLORS } from "../theme/colors";
 
 export function TasksScreen() {
   const {
+    palette,
     tasks,
     activeTaskId,
     addTask,
@@ -35,17 +36,31 @@ export function TasksScreen() {
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, { backgroundColor: palette.bg }]}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
       {/* Add New Task */}
-      <View style={styles.panel}>
-        <Text style={styles.panelTitle}>New Study Task</Text>
+      <View
+        style={[
+          styles.panel,
+          { backgroundColor: palette.panel, borderColor: palette.border },
+        ]}
+      >
+        <Text style={[styles.panelTitle, { color: palette.text }]}>
+          New Study Task
+        </Text>
         <TextInput
-          style={styles.input}
+          style={[
+            styles.input,
+            {
+              backgroundColor: palette.inputBg,
+              borderColor: palette.border,
+              color: palette.text,
+            },
+          ]}
           placeholder="What do you want to focus on?"
-          placeholderTextColor={COLORS.textMuted}
+          placeholderTextColor={palette.muted}
           value={title}
           onChangeText={setTitle}
           onSubmitEditing={handleAdd}
@@ -53,36 +68,60 @@ export function TasksScreen() {
         />
 
         <View style={styles.estimateRow}>
-          <Text style={styles.estimateLabel}>Est. Pomodoros:</Text>
+          <Text style={[styles.estimateLabel, { color: palette.muted }]}>
+            Est. Pomodoros:
+          </Text>
           <View style={styles.stepper}>
             <Pressable
-              style={styles.stepBtn}
+              style={[
+                styles.stepBtn,
+                { backgroundColor: palette.card, borderColor: palette.border },
+              ]}
               onPress={() => setEstimate((e) => Math.max(1, e - 1))}
             >
-              <Text style={styles.stepBtnText}>−</Text>
+              <Text style={[styles.stepBtnText, { color: palette.text }]}>
+                −
+              </Text>
             </Pressable>
-            <Text style={styles.stepVal}>{estimate}</Text>
+            <Text style={[styles.stepVal, { color: palette.text }]}>
+              {estimate}
+            </Text>
             <Pressable
-              style={styles.stepBtn}
+              style={[
+                styles.stepBtn,
+                { backgroundColor: palette.card, borderColor: palette.border },
+              ]}
               onPress={() => setEstimate((e) => Math.min(12, e + 1))}
             >
-              <Text style={styles.stepBtnText}>+</Text>
+              <Text style={[styles.stepBtnText, { color: palette.text }]}>
+                +
+              </Text>
             </Pressable>
           </View>
 
-          <Pressable style={styles.addBtn} onPress={handleAdd}>
-            <Text style={styles.addBtnText}>Add Task</Text>
+          <Pressable
+            style={[styles.addBtn, { backgroundColor: palette.accent }]}
+            onPress={handleAdd}
+          >
+            <Text style={[styles.addBtnText, { color: palette.accentText }]}>
+              Add Task
+            </Text>
           </Pressable>
         </View>
       </View>
 
       {/* Open Tasks */}
-      <View style={styles.panel}>
-        <Text style={styles.panelTitle}>
+      <View
+        style={[
+          styles.panel,
+          { backgroundColor: palette.panel, borderColor: palette.border },
+        ]}
+      >
+        <Text style={[styles.panelTitle, { color: palette.text }]}>
           Active Tasks ({openTasks.length})
         </Text>
         {openTasks.length === 0 ? (
-          <Text style={styles.emptyText}>
+          <Text style={[styles.emptyText, { color: palette.muted }]}>
             No active tasks. Add one above and link it to your Pomodoro timer.
           </Text>
         ) : (
@@ -93,9 +132,11 @@ export function TasksScreen() {
                 key={task.id}
                 style={[
                   styles.taskCard,
-                  isSelected && {
-                    borderColor: COLORS.accentWork,
-                    backgroundColor: "rgba(201, 162, 107, 0.08)",
+                  {
+                    backgroundColor: isSelected
+                      ? palette.accentSoft
+                      : palette.card,
+                    borderColor: isSelected ? palette.accent : palette.border,
                   },
                 ]}
               >
@@ -103,17 +144,19 @@ export function TasksScreen() {
                   style={styles.checkbox}
                   onPress={() => toggleTaskComplete(task.id)}
                 >
-                  <Text style={styles.checkboxText}>○</Text>
+                  <Text style={[styles.checkboxText, { color: palette.muted }]}>
+                    ○
+                  </Text>
                 </Pressable>
 
                 <Pressable
                   style={{ flex: 1 }}
-                  onPress={() =>
-                    setActiveTask(isSelected ? null : task.id)
-                  }
+                  onPress={() => setActiveTask(isSelected ? null : task.id)}
                 >
-                  <Text style={styles.taskTitle}>{task.title}</Text>
-                  <Text style={styles.taskMeta}>
+                  <Text style={[styles.taskTitle, { color: palette.text }]}>
+                    {task.title}
+                  </Text>
+                  <Text style={[styles.taskMeta, { color: palette.muted }]}>
                     {task.completedPomodoros}/{task.estimatedPomodoros} sessions
                     {isSelected ? " · Focused now" : " · Tap to focus"}
                   </Text>
@@ -123,7 +166,9 @@ export function TasksScreen() {
                   style={styles.deleteBtn}
                   onPress={() => deleteTask(task.id)}
                 >
-                  <Text style={styles.deleteText}>✕</Text>
+                  <Text style={[styles.deleteText, { color: palette.muted }]}>
+                    ✕
+                  </Text>
                 </Pressable>
               </View>
             );
@@ -133,25 +178,46 @@ export function TasksScreen() {
 
       {/* Completed Tasks */}
       {completedTasks.length > 0 ? (
-        <View style={styles.panel}>
-          <Text style={styles.panelTitle}>
+        <View
+          style={[
+            styles.panel,
+            { backgroundColor: palette.panel, borderColor: palette.border },
+          ]}
+        >
+          <Text style={[styles.panelTitle, { color: palette.text }]}>
             Completed ({completedTasks.length})
           </Text>
           {completedTasks.map((task) => (
-            <View key={task.id} style={[styles.taskCard, { opacity: 0.6 }]}>
+            <View
+              key={task.id}
+              style={[
+                styles.taskCard,
+                {
+                  opacity: 0.6,
+                  backgroundColor: palette.card,
+                  borderColor: palette.border,
+                },
+              ]}
+            >
               <Pressable
                 style={styles.checkbox}
                 onPress={() => toggleTaskComplete(task.id)}
               >
-                <Text style={[styles.checkboxText, { color: COLORS.accentShort }]}>
+                <Text style={[styles.checkboxText, { color: "#7ea386" }]}>
                   ✓
                 </Text>
               </Pressable>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.taskTitle, styles.completedTitle]}>
+                <Text
+                  style={[
+                    styles.taskTitle,
+                    styles.completedTitle,
+                    { color: palette.muted },
+                  ]}
+                >
                   {task.title}
                 </Text>
-                <Text style={styles.taskMeta}>
+                <Text style={[styles.taskMeta, { color: palette.muted }]}>
                   {task.completedPomodoros}/{task.estimatedPomodoros} sessions
                 </Text>
               </View>
@@ -159,7 +225,9 @@ export function TasksScreen() {
                 style={styles.deleteBtn}
                 onPress={() => deleteTask(task.id)}
               >
-                <Text style={styles.deleteText}>✕</Text>
+                <Text style={[styles.deleteText, { color: palette.muted }]}>
+                  ✕
+                </Text>
               </Pressable>
             </View>
           ))}

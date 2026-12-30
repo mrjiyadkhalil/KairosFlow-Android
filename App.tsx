@@ -1,16 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
-import {
-  SafeAreaProvider,
-  SafeAreaView,
-} from "react-native-safe-area-context";
-import {
-  ClerkProvider,
-  useAuth,
-  useSignIn,
-  useUser,
-} from "@clerk/clerk-expo";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { ClerkProvider, useUser } from "@clerk/clerk-expo";
 import { clerkTokenCache } from "./src/lib/clerkTokenCache";
 import {
   KairosProvider,
@@ -18,15 +10,19 @@ import {
   type SyncUserIdentity,
 } from "./src/context/KairosContext";
 import { TimerScreen } from "./src/screens/TimerScreen";
+import { ForestScreen } from "./src/screens/ForestScreen";
 import { StatsScreen } from "./src/screens/StatsScreen";
 import { TasksScreen } from "./src/screens/TasksScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
-import { COLORS, getModePalette } from "./src/theme/colors";
+import { ClerkAuthModal } from "./src/components/AuthModal";
+import { AwayReturnModal } from "./src/components/AwayReturnModal";
+import { StrictEndModal } from "./src/components/StrictEndModal";
 
-type TabId = "timer" | "stats" | "tasks" | "settings";
+type TabId = "timer" | "forest" | "stats" | "tasks" | "settings";
 
 const TABS: { id: TabId; label: string; icon: string }[] = [
   { id: "timer", label: "Timer", icon: "⏱" },
+  { id: "forest", label: "Forest", icon: "🌲" },
   { id: "stats", label: "Stats", icon: "📊" },
   { id: "tasks", label: "Tasks", icon: "✓" },
   { id: "settings", label: "Settings", icon: "⚙" },
@@ -38,116 +34,211 @@ const CLERK_PUBLISHABLE_KEY =
 function KairosShell({
   syncUser,
   clerkEnabled,
-  onSignInWithPassword,
-  onSignOut,
 }: {
   syncUser: SyncUserIdentity | null;
   clerkEnabled: boolean;
-  onSignInWithPassword?: (
-    email: string,
-    password: string
-  ) => Promise<string | null>;
-  onSignOut?: () => Promise<void>;
 }) {
   const [activeTab, setActiveTab] = useState<TabId>("timer");
-  const { timerMode, timerStatus, syncStatus } = useKairos();
-  const palette = getModePalette(timerMode);
-  const bg = activeTab === "timer" ? palette.bg : COLORS.bgBase;
+  const [authModalVisible, setAuthModalVisible] = useState(false);
+
+  const {
+    settings,
+    palette,
+    zenMode,
+    setZenMode,
+    syncStatus,
+    lastSyncedAt,
+    triggerCloudSync,
+    updateSettings,
+    strictEndModalOpen,
+    setStrictEndModalOpen,
+    resetTimer,
+    pendingAwayPrompt,
+    resolveAwayPrompt,
+  } = useKairos();
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: bg }]} edges={["top", "bottom"]}>
-      <StatusBar style="light" />
+    <SafeAreaView
+      style={[styles.safe, { backgroundColor: palette.bg }]}
+      edges={["top", "bottom"]}
+    >
+      <StatusBar style={settings.theme === "dark" ? "light" : "dark"} />
 
-      {/* Minimal Header */}
-      <View style={styles.header}>
-        <View style={styles.brandRow}>
-          <View
-            style={[styles.brandDot, { backgroundColor: palette.accent }]}
-          />
-          <Text style={styles.brandTitle}>
-            Kairos<Text style={styles.brandLight}>Flow</Text>
-          </Text>
+      {/* Header (hidden in Zen Mode) */}
+      {!zenMode ? (
+        <View style={[styles.header, { borderBottomColor: palette.border }]}>
+          <View style={styles.brandRow}>
+            <View
+              style={[styles.brandDot, { backgroundColor: palette.accent }]}
+            />
+            <Text style={[styles.brandTitle, { color: palette.text }]}>
+              Kairos
+              <Text style={[styles.brandLight, { color: palette.muted }]}>
+                Flow
+              </Text>
+            </Text>
+          </View>
+
+          <View style={styles.headerActions}>
+            {activeTab === "timer" ? (
+              <Pressable
+                onPress={() => setZenMode(true)}
+                style={[
+                  styles.iconBtn,
+                  {
+                    backgroundColor: palette.panel,
+                    borderColor: palette.border,
+                  },
+                ]}
+              >
+                <Text style={[styles.iconBtnText, { color: palette.muted }]}>
+                  ⛶
+                </Text>
+              </Pressable>
+            ) : null}
+
+            <Pressable
+              onPress={() =>
+                updateSettings({
+                  theme: settings.theme === "dark" ? "light" : "dark",
+                })
+              }
+              style={[
+                styles.iconBtn,
+                {
+                  backgroundColor: palette.panel,
+                  borderColor: palette.border,
+                },
+              ]}
+            >
+              <Text style={styles.iconBtnText}>
+                {settings.theme === "dark" ? "☀" : "🌙"}
+              </Text>
+            </Pressable>
+
+            {/* Sign In / Profile Avatar Button */}
+            {clerkEnabled ? (
+              <Pressable
+                onPress={() => setAuthModalVisible(true)}
+                style={[
+                  styles.authBtn,
+                  {
+                    backgroundColor: syncUser
+                      ? palette.accentSoft
+                      : palette.accent,
+                    borderColor: palette.accent,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.authBtnText,
+                    {
+                      color: syncUser ? palette.accent : palette.accentText,
+                    },
+                  ]}
+                >
+                  {syncUser
+                    ? (syncUser.displayName || "U").slice(0, 1).toUpperCase()
+                    : "Sign In"}
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
+      ) : null}
 
-        <View style={styles.headerBadge}>
-          <View
-            style={[
-              styles.statusDot,
-              {
-                backgroundColor:
-                  syncStatus === "synced"
-                    ? COLORS.accentShort
-                    : syncStatus === "syncing"
-                      ? COLORS.accentWork
-                      : COLORS.textMuted,
-              },
-            ]}
-          />
-          <Text style={styles.headerBadgeText}>
-            {timerStatus === "running"
-              ? "Active"
-              : syncUser
-                ? syncStatus === "synced"
-                  ? "Synced"
-                  : "Cloud"
-                : "Offline"}
-          </Text>
-        </View>
-      </View>
-
-      {/* Main Screen Area */}
+      {/* Main Screen */}
       <View style={styles.body}>
         {activeTab === "timer" && <TimerScreen />}
+        {activeTab === "forest" && <ForestScreen />}
         {activeTab === "stats" && <StatsScreen />}
         {activeTab === "tasks" && <TasksScreen />}
         {activeTab === "settings" && (
           <SettingsScreen
             syncUser={syncUser}
             clerkEnabled={clerkEnabled}
-            onSignInWithPassword={onSignInWithPassword}
-            onSignOut={onSignOut}
+            onOpenAuth={() => setAuthModalVisible(true)}
           />
         )}
       </View>
 
-      {/* Bottom Tab Bar */}
-      <View style={styles.tabBar}>
-        {TABS.map((tab) => {
-          const selected = activeTab === tab.id;
-          return (
-            <Pressable
-              key={tab.id}
-              style={styles.tabItem}
-              onPress={() => setActiveTab(tab.id)}
-            >
-              <Text
-                style={[
-                  styles.tabIcon,
-                  selected && { color: palette.accent },
-                ]}
+      {/* Bottom Tab Bar (hidden in Zen Mode) */}
+      {!zenMode ? (
+        <View
+          style={[
+            styles.tabBar,
+            {
+              backgroundColor: palette.panel,
+              borderTopColor: palette.border,
+            },
+          ]}
+        >
+          {TABS.map((tab) => {
+            const selected = activeTab === tab.id;
+            return (
+              <Pressable
+                key={tab.id}
+                style={styles.tabItem}
+                onPress={() => setActiveTab(tab.id)}
               >
-                {tab.icon}
-              </Text>
-              <Text
-                style={[
-                  styles.tabLabel,
-                  selected && { color: palette.accent, fontWeight: "700" },
-                ]}
-              >
-                {tab.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+                <Text
+                  style={[
+                    styles.tabIcon,
+                    { color: selected ? palette.accent : palette.muted },
+                  ]}
+                >
+                  {tab.icon}
+                </Text>
+                <Text
+                  style={[
+                    styles.tabLabel,
+                    {
+                      color: selected ? palette.accent : palette.muted,
+                      fontWeight: selected ? "700" : "600",
+                    },
+                  ]}
+                >
+                  {tab.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+
+      {/* Global Modals */}
+      {clerkEnabled ? (
+        <ClerkAuthModal
+          visible={authModalVisible}
+          onClose={() => setAuthModalVisible(false)}
+          syncUser={syncUser}
+          syncStatus={syncStatus}
+          lastSyncedAt={lastSyncedAt}
+          onSyncNow={triggerCloudSync}
+        />
+      ) : null}
+
+      <AwayReturnModal
+        visible={Boolean(pendingAwayPrompt)}
+        durationSeconds={pendingAwayPrompt?.durationSeconds || 0}
+        onResolve={resolveAwayPrompt}
+      />
+
+      <StrictEndModal
+        visible={strictEndModalOpen}
+        onCancel={() => setStrictEndModalOpen(false)}
+        onConfirmEnd={() => {
+          setStrictEndModalOpen(false);
+          void resetTimer(true);
+        }}
+      />
     </SafeAreaView>
   );
 }
 
 function ClerkConnectedApp() {
   const { isSignedIn, user } = useUser();
-  const { signOut } = useAuth();
-  const { signIn, setActive } = useSignIn();
 
   const syncUser = useMemo<SyncUserIdentity | null>(() => {
     if (!isSignedIn || !user) return null;
@@ -158,38 +249,9 @@ function ClerkConnectedApp() {
     };
   }, [isSignedIn, user]);
 
-  const handleSignInWithPassword = async (
-    email: string,
-    password: string
-  ): Promise<string | null> => {
-    if (!signIn || !setActive) return "Auth is still initializing.";
-    try {
-      const attempt = await signIn.create({
-        identifier: email,
-        password,
-      });
-      if (attempt.status === "complete" && attempt.createdSessionId) {
-        await setActive({ session: attempt.createdSessionId });
-        return null;
-      }
-      return "Additional verification required. Please check your account settings.";
-    } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : "Could not sign in. Check credentials.";
-      return msg;
-    }
-  };
-
   return (
     <KairosProvider syncUser={syncUser}>
-      <KairosShell
-        syncUser={syncUser}
-        clerkEnabled
-        onSignInWithPassword={handleSignInWithPassword}
-        onSignOut={async () => {
-          await signOut();
-        }}
-      />
+      <KairosShell syncUser={syncUser} clerkEnabled />
     </KairosProvider>
   );
 }
@@ -214,67 +276,43 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-  },
+  safe: { flex: 1 },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 20,
-    paddingVertical: 12,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.panelBorder,
   },
-  brandRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  brandDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  brandTitle: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: COLORS.textMain,
-    letterSpacing: -0.4,
-  },
-  brandLight: {
-    fontWeight: "400",
-    color: COLORS.textMuted,
-  },
-  headerBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    backgroundColor: COLORS.panelBg,
+  brandRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  brandDot: { width: 10, height: 10, borderRadius: 5 },
+  brandTitle: { fontSize: 19, fontWeight: "800", letterSpacing: -0.4 },
+  brandLight: { fontWeight: "400" },
+  headerActions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  iconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: COLORS.panelBorder,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
+  iconBtnText: { fontSize: 15 },
+  authBtn: {
+    minWidth: 34,
+    height: 34,
+    borderRadius: 17,
+    borderWidth: 1.5,
+    paddingHorizontal: 12,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  headerBadgeText: {
-    color: COLORS.textMuted,
-    fontSize: 11,
-    fontWeight: "600",
-  },
-  body: {
-    flex: 1,
-  },
+  authBtnText: { fontSize: 12, fontWeight: "700" },
+  body: { flex: 1 },
   tabBar: {
     flexDirection: "row",
-    backgroundColor: COLORS.panelBg,
     borderTopWidth: 1,
-    borderTopColor: COLORS.panelBorder,
     paddingTop: 8,
     paddingBottom: 6,
   },
@@ -282,15 +320,8 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: 3,
+    gap: 2,
   },
-  tabIcon: {
-    fontSize: 18,
-    color: COLORS.textMuted,
-  },
-  tabLabel: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: COLORS.textMuted,
-  },
+  tabIcon: { fontSize: 17 },
+  tabLabel: { fontSize: 10 },
 });
