@@ -90,6 +90,7 @@ import type { AwayReason } from "../types/kairos";
 export interface SyncUserIdentity {
   id: string;
   displayName: string;
+  email?: string;
   photoURL: string;
 }
 

@@ -1,8 +1,16 @@
-import React, { useMemo, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  AppState,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { ClerkProvider, useUser } from "@clerk/clerk-expo";
+import { ClerkProvider, useAuth, useUser } from "@clerk/clerk-expo";
 import {
   useFonts,
   Outfit_400Regular,
@@ -13,11 +21,13 @@ import {
 } from "@expo-google-fonts/outfit";
 import {
   BarChart3,
+  CheckCircle2,
   CheckSquare,
   LogIn,
   Maximize2,
   Moon,
   Settings as SettingsIcon,
+  ShieldAlert,
   Sun,
   Timer as TimerIcon,
 } from "lucide-react-native";
@@ -34,8 +44,14 @@ import { TasksScreen } from "./src/screens/TasksScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { ClerkAuthModal } from "./src/components/AuthModal";
 import { AwayReturnModal } from "./src/components/AwayReturnModal";
+import { PermissionsModal } from "./src/components/PermissionsModal";
 import { StrictEndModal } from "./src/components/StrictEndModal";
 import { StrictPauseModal } from "./src/components/StrictPauseModal";
+import {
+  getPermissionsSnapshot,
+  hasSeenPermissionsPrompt,
+  type PermissionsSnapshot,
+} from "./src/lib/permissions";
 import { FONTS } from "./src/theme/typography";
 
 type TabId = "timer" | "stats" | "tasks" | "settings";
@@ -61,14 +77,24 @@ function KairosLogoMark({ color }: { color: string }) {
 function KairosShell({
   syncUser,
   clerkEnabled,
+  authLoading,
 }: {
   syncUser: SyncUserIdentity | null;
   clerkEnabled: boolean;
+  authLoading: boolean;
 }) {
   const [activeTab, setActiveTab] = useState<TabId>("timer");
   const [authModalVisible, setAuthModalVisible] = useState(false);
+  const [permissionsModalVisible, setPermissionsModalVisible] = useState(false);
+  const [permissionsSnapshot, setPermissionsSnapshot] =
+    useState<PermissionsSnapshot | null>(null);
+  const [authToast, setAuthToast] = useState<string | null>(null);
+
+  const prevUserIdRef = useRef<string | null>(null);
+  const checkedAutoPromptRef = useRef(false);
 
   const {
+    hydrated,
     settings,
     palette,
     zenMode,
@@ -87,6 +113,52 @@ function KairosShell({
     pendingAwayPrompt,
     resolveAwayPrompt,
   } = useKairos();
+
+  const refreshPermissions = useCallback(async () => {
+    const snap = await getPermissionsSnapshot();
+    setPermissionsSnapshot(snap);
+    return snap;
+  }, []);
+
+  // Check permissions on launch & auto-prompt once if core Android permissions are missing
+  useEffect(() => {
+    if (!hydrated || checkedAutoPromptRef.current) return;
+    checkedAutoPromptRef.current = true;
+
+    void (async () => {
+      const snap = await refreshPermissions();
+      if (Platform.OS === "android" && snap.missingCoreCount > 0) {
+        const seen = await hasSeenPermissionsPrompt();
+        if (!seen) {
+          setPermissionsModalVisible(true);
+        }
+      }
+    })();
+  }, [hydrated, refreshPermissions]);
+
+  // Keep permission badges fresh whenever returning from Android Settings
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        void refreshPermissions();
+      }
+    });
+    return () => sub.remove();
+  }, [refreshPermissions]);
+
+  // Show a clear confirmation toast when sign-in succeeds
+  useEffect(() => {
+    const currentId = syncUser?.id || null;
+    if (currentId && prevUserIdRef.current !== currentId) {
+      if (prevUserIdRef.current !== null || authModalVisible) {
+        setAuthToast(`Signed in as ${syncUser?.displayName || "KairosFlow User"}`);
+        const timer = setTimeout(() => setAuthToast(null), 3200);
+        prevUserIdRef.current = currentId;
+        return () => clearTimeout(timer);
+      }
+    }
+    prevUserIdRef.current = currentId;
+  }, [syncUser, authModalVisible]);
 
   const renderTabIcon = (id: TabId, color: string) => {
     const size = 20;
@@ -108,6 +180,13 @@ function KairosShell({
     { id: "tasks", label: "Tasks" },
     { id: "settings", label: "Settings" },
   ];
+
+  const missingCorePermissions = permissionsSnapshot?.missingCoreCount || 0;
+  const shortUserName = useMemo(() => {
+    if (!syncUser?.displayName) return "Account";
+    const first = syncUser.displayName.trim().split(/\s+/)[0];
+    return first.length > 9 ? `${first.slice(0, 8)}…` : first;
+  }, [syncUser]);
 
   return (
     <SafeAreaView
@@ -133,6 +212,22 @@ function KairosShell({
           </View>
 
           <View style={styles.headerActions}>
+            {missingCorePermissions > 0 ? (
+              <Pressable
+                onPress={() => setPermissionsModalVisible(true)}
+                style={[
+                  styles.iconBtn,
+                  {
+                    backgroundColor: "rgba(251, 191, 36, 0.14)",
+                    borderColor: "rgba(251, 191, 36, 0.4)",
+                  },
+                ]}
+                accessibilityLabel="Grant required permissions"
+              >
+                <ShieldAlert size={16} color="#fbbf24" />
+              </Pressable>
+            ) : null}
+
             {activeTab === "timer" ? (
               <Pressable
                 onPress={() => setZenMode(true)}
@@ -180,16 +275,25 @@ function KairosShell({
                     backgroundColor: syncUser
                       ? palette.accentSoft
                       : palette.accent,
-                    borderColor: palette.accent,
+                    borderColor: syncUser ? "#86efac" : palette.accent,
                   },
                 ]}
               >
-                {syncUser ? (
-                  <Text
-                    style={[styles.authBtnText, { color: palette.accent }]}
-                  >
-                    {(syncUser.displayName || "U").slice(0, 1).toUpperCase()}
-                  </Text>
+                {authLoading ? (
+                  <ActivityIndicator
+                    size="small"
+                    color={syncUser ? palette.accent : palette.accentText}
+                  />
+                ) : syncUser ? (
+                  <View style={styles.signedInRow}>
+                    <View style={styles.onlineDot} />
+                    <Text
+                      style={[styles.authBtnText, { color: palette.text }]}
+                      numberOfLines={1}
+                    >
+                      {shortUserName}
+                    </Text>
+                  </View>
                 ) : (
                   <View style={styles.signInRow}>
                     <LogIn size={13} color={palette.accentText} />
@@ -209,6 +313,22 @@ function KairosShell({
         </View>
       ) : null}
 
+      {/* Sign-In Confirmation Toast */}
+      {authToast && !zenMode ? (
+        <View
+          style={[
+            styles.toastBanner,
+            {
+              backgroundColor: "rgba(134, 239, 172, 0.14)",
+              borderColor: "rgba(134, 239, 172, 0.35)",
+            },
+          ]}
+        >
+          <CheckCircle2 size={15} color="#86efac" />
+          <Text style={styles.toastText}>{authToast}</Text>
+        </View>
+      ) : null}
+
       {/* Main Screen */}
       <View style={styles.body}>
         {activeTab === "timer" && <TimerScreen />}
@@ -219,6 +339,8 @@ function KairosShell({
             syncUser={syncUser}
             clerkEnabled={clerkEnabled}
             onOpenAuth={() => setAuthModalVisible(true)}
+            permissionsSnapshot={permissionsSnapshot}
+            onOpenPermissions={() => setPermissionsModalVisible(true)}
           />
         )}
       </View>
@@ -280,6 +402,12 @@ function KairosShell({
         />
       ) : null}
 
+      <PermissionsModal
+        visible={permissionsModalVisible}
+        onClose={() => setPermissionsModalVisible(false)}
+        onSnapshotChange={setPermissionsSnapshot}
+      />
+
       <AwayReturnModal
         visible={Boolean(pendingAwayPrompt)}
         durationSeconds={pendingAwayPrompt?.durationSeconds || 0}
@@ -310,20 +438,33 @@ function KairosShell({
 }
 
 function ClerkConnectedApp() {
-  const { isSignedIn, user } = useUser();
+  const { isLoaded: authLoaded, isSignedIn } = useAuth();
+  const { isLoaded: userLoaded, user } = useUser();
+
+  const authLoading = !authLoaded || (Boolean(isSignedIn) && !userLoaded);
 
   const syncUser = useMemo<SyncUserIdentity | null>(() => {
     if (!isSignedIn || !user) return null;
     return {
       id: user.id,
-      displayName: user.fullName || user.username || "KairosFlow User",
+      displayName:
+        user.fullName ||
+        user.firstName ||
+        user.username ||
+        user.primaryEmailAddress?.emailAddress?.split("@")[0] ||
+        "KairosFlow User",
+      email: user.primaryEmailAddress?.emailAddress || undefined,
       photoURL: user.imageUrl || "",
     };
   }, [isSignedIn, user]);
 
   return (
     <KairosProvider syncUser={syncUser}>
-      <KairosShell syncUser={syncUser} clerkEnabled />
+      <KairosShell
+        syncUser={syncUser}
+        clerkEnabled
+        authLoading={authLoading}
+      />
     </KairosProvider>
   );
 }
@@ -352,7 +493,11 @@ export default function App() {
         </ClerkProvider>
       ) : (
         <KairosProvider syncUser={null}>
-          <KairosShell syncUser={null} clerkEnabled={false} />
+          <KairosShell
+            syncUser={null}
+            clerkEnabled={false}
+            authLoading={false}
+          />
         </KairosProvider>
       )}
     </SafeAreaProvider>
@@ -395,7 +540,31 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   signInRow: { flexDirection: "row", alignItems: "center", gap: 5 },
+  signedInRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  onlineDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: "#86efac",
+  },
   authBtnText: { fontSize: 12, fontFamily: FONTS.bold },
+  toastBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginHorizontal: 18,
+    marginTop: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  toastText: {
+    color: "#86efac",
+    fontSize: 12.5,
+    fontFamily: FONTS.semiBold,
+    flex: 1,
+  },
   body: { flex: 1 },
   tabBar: {
     flexDirection: "row",

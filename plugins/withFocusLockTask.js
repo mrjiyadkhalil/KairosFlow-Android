@@ -11,8 +11,14 @@ const PACKAGE_DIR = PACKAGE_NAME.replace(/\./g, "/");
 const FOCUS_LOCK_MODULE_KT = `package ${PACKAGE_NAME}
 
 import android.app.ActivityManager
+import android.app.AlarmManager
+import android.app.NotificationManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import android.view.View
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -70,6 +76,21 @@ class FocusLockModule(reactContext: ReactApplicationContext) :
   }
 
   @ReactMethod
+  fun isLockTaskActive(promise: Promise) {
+    try {
+      val am = reactApplicationContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+      val active = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        am?.lockTaskModeState != ActivityManager.LOCK_TASK_MODE_NONE
+      } else {
+        false
+      }
+      promise.resolve(active)
+    } catch (_: Throwable) {
+      promise.resolve(false)
+    }
+  }
+
+  @ReactMethod
   fun enterImmersive(promise: Promise) {
     val activity = reactApplicationContext.currentActivity
     if (activity == null) {
@@ -118,6 +139,151 @@ class FocusLockModule(reactContext: ReactApplicationContext) :
       } catch (_: Throwable) {
         promise.resolve(false)
       }
+    }
+  }
+
+  @ReactMethod
+  fun canScheduleExactAlarms(promise: Promise) {
+    try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val alarmManager = reactApplicationContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+        promise.resolve(alarmManager?.canScheduleExactAlarms() ?: true)
+      } else {
+        promise.resolve(true)
+      }
+    } catch (_: Throwable) {
+      promise.resolve(true)
+    }
+  }
+
+  @ReactMethod
+  fun openExactAlarmSettings(promise: Promise) {
+    try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
+          data = Uri.parse("package:" + reactApplicationContext.packageName)
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        reactApplicationContext.startActivity(intent)
+        promise.resolve(true)
+      } else {
+        promise.resolve(true)
+      }
+    } catch (_: Throwable) {
+      try {
+        val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+          data = Uri.parse("package:" + reactApplicationContext.packageName)
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        reactApplicationContext.startActivity(fallback)
+        promise.resolve(true)
+      } catch (_: Throwable) {
+        promise.resolve(false)
+      }
+    }
+  }
+
+  @ReactMethod
+  fun isIgnoringBatteryOptimizations(promise: Promise) {
+    try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        val pm = reactApplicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        promise.resolve(pm?.isIgnoringBatteryOptimizations(reactApplicationContext.packageName) ?: false)
+      } else {
+        promise.resolve(true)
+      }
+    } catch (_: Throwable) {
+      promise.resolve(false)
+    }
+  }
+
+  @ReactMethod
+  fun requestIgnoreBatteryOptimizations(promise: Promise) {
+    try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+          data = Uri.parse("package:" + reactApplicationContext.packageName)
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        reactApplicationContext.startActivity(intent)
+        promise.resolve(true)
+      } else {
+        promise.resolve(true)
+      }
+    } catch (_: Throwable) {
+      try {
+        val fallback = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        reactApplicationContext.startActivity(fallback)
+        promise.resolve(true)
+      } catch (_: Throwable) {
+        promise.resolve(false)
+      }
+    }
+  }
+
+  @ReactMethod
+  fun hasDndAccess(promise: Promise) {
+    try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        val nm = reactApplicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        promise.resolve(nm?.isNotificationPolicyAccessGranted ?: false)
+      } else {
+        promise.resolve(true)
+      }
+    } catch (_: Throwable) {
+      promise.resolve(false)
+    }
+  }
+
+  @ReactMethod
+  fun openDndSettings(promise: Promise) {
+    try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        val intent = Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).apply {
+          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        reactApplicationContext.startActivity(intent)
+        promise.resolve(true)
+      } else {
+        promise.resolve(true)
+      }
+    } catch (_: Throwable) {
+      promise.resolve(false)
+    }
+  }
+
+  @ReactMethod
+  fun setDndEnabled(enabled: Boolean, promise: Promise) {
+    try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+        val nm = reactApplicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        if (nm != null && nm.isNotificationPolicyAccessGranted) {
+          nm.setInterruptionFilter(
+            if (enabled) NotificationManager.INTERRUPTION_FILTER_PRIORITY
+            else NotificationManager.INTERRUPTION_FILTER_ALL
+          )
+          promise.resolve(true)
+          return
+        }
+      }
+      promise.resolve(false)
+    } catch (_: Throwable) {
+      promise.resolve(false)
+    }
+  }
+
+  @ReactMethod
+  fun openSecuritySettings(promise: Promise) {
+    try {
+      val intent = Intent(Settings.ACTION_SECURITY_SETTINGS).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+      }
+      reactApplicationContext.startActivity(intent)
+      promise.resolve(true)
+    } catch (_: Throwable) {
+      promise.resolve(false)
     }
   }
 }

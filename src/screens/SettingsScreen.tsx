@@ -9,22 +9,31 @@ import {
   View,
 } from "react-native";
 import {
+  CheckCircle2,
   Cloud,
   Download,
   Minus,
   Palette,
   Plus,
   Shield,
+  ShieldAlert,
+  ShieldCheck,
   Sliders,
   Volume2,
 } from "lucide-react-native";
 import { useKairos, type SyncUserIdentity } from "../context/KairosContext";
+import {
+  requestAppPermission,
+  type PermissionsSnapshot,
+} from "../lib/permissions";
 import { FONTS } from "../theme/typography";
 
 interface SettingsScreenProps {
   syncUser: SyncUserIdentity | null;
   clerkEnabled: boolean;
   onOpenAuth: () => void;
+  permissionsSnapshot: PermissionsSnapshot | null;
+  onOpenPermissions: () => void;
 }
 
 function DurationRow({
@@ -120,6 +129,8 @@ export function SettingsScreen({
   syncUser,
   clerkEnabled,
   onOpenAuth,
+  permissionsSnapshot,
+  onOpenPermissions,
 }: SettingsScreenProps) {
   const {
     settings,
@@ -176,6 +187,11 @@ export function SettingsScreen({
             <Text style={[styles.accountName, { color: palette.text }]}>
               {syncUser.displayName}
             </Text>
+            {syncUser.email ? (
+              <Text style={[styles.rowDesc, { color: palette.muted, marginTop: -6 }]}>
+                {syncUser.email}
+              </Text>
+            ) : null}
             <Text style={[styles.rowDesc, { color: "#86efac" }]}>
               Connected to mrjiyadkhalil.me · {syncStatus.toUpperCase()}
               {lastSyncedAt
@@ -235,6 +251,97 @@ export function SettingsScreen({
             </Pressable>
           </View>
         )}
+      </View>
+
+      {/* Android Permissions & Feature Access */}
+      <View
+        style={[
+          styles.panel,
+          { backgroundColor: palette.panel, borderColor: palette.border },
+        ]}
+      >
+        <View style={styles.titleRow}>
+          {(permissionsSnapshot?.missingCoreCount || 0) > 0 ? (
+            <ShieldAlert size={16} color="#fbbf24" />
+          ) : (
+            <ShieldCheck size={16} color="#86efac" />
+          )}
+          <Text style={[styles.panelTitle, { color: palette.text }]}>
+            Permissions &amp; Feature Access
+          </Text>
+        </View>
+        <Text style={[styles.rowDesc, { color: palette.muted }]}>
+          {(permissionsSnapshot?.missingCoreCount || 0) > 0
+            ? `${permissionsSnapshot?.missingCoreCount} required Android permission(s) missing. Grant them to unlock lockscreen timer alerts, background focus, and distraction blocking.`
+            : "All core Android permissions are granted. Notifications, background focus, and strict mode features are unlocked."}
+        </Text>
+        {permissionsSnapshot ? (
+          <View style={styles.permChips}>
+            {permissionsSnapshot.items.map((item) => {
+              const granted = item.status === "granted";
+              return (
+                <View
+                  key={item.id}
+                  style={[
+                    styles.permChip,
+                    {
+                      backgroundColor: granted
+                        ? "rgba(134, 239, 172, 0.12)"
+                        : "rgba(251, 191, 36, 0.12)",
+                      borderColor: granted
+                        ? "rgba(134, 239, 172, 0.3)"
+                        : "rgba(251, 191, 36, 0.3)",
+                    },
+                  ]}
+                >
+                  {granted ? (
+                    <CheckCircle2 size={12} color="#86efac" />
+                  ) : (
+                    <ShieldAlert size={12} color="#fbbf24" />
+                  )}
+                  <Text
+                    style={[
+                      styles.permChipText,
+                      { color: granted ? "#86efac" : "#fbbf24" },
+                    ]}
+                  >
+                    {item.title}
+                  </Text>
+                </View>
+              );
+            })}
+          </View>
+        ) : null}
+        <Pressable
+          style={[
+            styles.primaryBtn,
+            {
+              backgroundColor:
+                (permissionsSnapshot?.missingCoreCount || 0) > 0
+                  ? palette.accent
+                  : palette.card,
+              borderWidth: (permissionsSnapshot?.missingCoreCount || 0) > 0 ? 0 : 1,
+              borderColor: palette.border,
+            },
+          ]}
+          onPress={onOpenPermissions}
+        >
+          <Text
+            style={[
+              styles.primaryBtnText,
+              {
+                color:
+                  (permissionsSnapshot?.missingCoreCount || 0) > 0
+                    ? palette.accentText
+                    : palette.text,
+              },
+            ]}
+          >
+            {(permissionsSnapshot?.missingCoreCount || 0) > 0
+              ? "Grant Missing Permissions"
+              : "Review Permissions"}
+          </Text>
+        </Pressable>
       </View>
 
       {/* Appearance: Website Warm Charcoal Dark / Warm Paper Light */}
@@ -349,7 +456,12 @@ export function SettingsScreen({
           textColor={palette.text}
           mutedColor={palette.muted}
           accentColor={palette.accent}
-          onValueChange={(v) => updateSettings({ autoZenMode: v })}
+          onValueChange={(v) => {
+            updateSettings({ autoZenMode: v });
+            if (v && (permissionsSnapshot?.missingCoreCount || 0) > 0) {
+              onOpenPermissions();
+            }
+          }}
         />
         <ToggleRow
           label="Strict Mode"
@@ -358,7 +470,12 @@ export function SettingsScreen({
           textColor={palette.text}
           mutedColor={palette.muted}
           accentColor={palette.accent}
-          onValueChange={(v) => updateSettings({ strictMode: v })}
+          onValueChange={(v) => {
+            updateSettings({ strictMode: v });
+            if (v && (permissionsSnapshot?.missingCoreCount || 0) > 0) {
+              onOpenPermissions();
+            }
+          }}
         />
         <DurationRow
           label="Emergency Pauses"
@@ -393,7 +510,19 @@ export function SettingsScreen({
           textColor={palette.text}
           mutedColor={palette.muted}
           accentColor={palette.accent}
-          onValueChange={(v) => updateSettings({ notificationsEnabled: v })}
+          onValueChange={(v) => {
+            updateSettings({ notificationsEnabled: v });
+            if (v) {
+              void requestAppPermission("notifications").then((granted) => {
+                const exactMissing = permissionsSnapshot?.items.some(
+                  (i) => i.id === "exactAlarms" && i.status === "denied"
+                );
+                if (!granted || exactMissing) {
+                  onOpenPermissions();
+                }
+              });
+            }
+          }}
         />
         <ToggleRow
           label="Sound & Vibration"
@@ -546,4 +675,22 @@ const styles = StyleSheet.create({
   },
   swatchDot: { width: 12, height: 12, borderRadius: 6 },
   paletteName: { fontSize: 11, fontFamily: FONTS.semiBold, flex: 1 },
+  permChips: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  permChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+  },
+  permChipText: {
+    fontSize: 11.5,
+    fontFamily: FONTS.semiBold,
+  },
 });
